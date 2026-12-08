@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Architecture diagrams for the S4 KV and S4 Weights CloudFormation Quick Launch.
 
-The diagrams draw exactly what templates/s4kv.yaml (copies of
-s3://abyo-mp-cft-393886308285/cft/{s4kv,s4weights}.yaml) and templates/s4weights.yaml
-deploy: one AWS::EC2::SecurityGroup and one AWS::EC2::Instance (encrypted gp3
-root volume, IMDSv2) in a VPC and subnet the buyer picks. No load balancer,
-IAM role, NAT or gateway is created. S4 Weights also shows the buyer's
-existing S3 checkpoint bucket, which the template does not create.
+The diagrams draw exactly what ../quicklaunch/s4kv.yaml and
+../quicklaunch/s4weights.yaml (served as
+s3://abyo-mp-cft-393886308285/cft/{s4kv,s4weights}-20261208.yaml) deploy: one
+AWS::EC2::SecurityGroup, one AWS::IAM::Role with its AWS::IAM::InstanceProfile,
+and one AWS::EC2::Instance (encrypted gp3 root and cache volumes, IMDSv2) in a
+VPC and subnet the buyer picks. No load balancer, NAT or gateway is created.
+S4 Weights also shows the buyer's existing S3 checkpoint bucket, which the
+template does not create. (templates/ holds the old 2026-07 templates.)
 
 Icons come from the official AWS Architecture Icons package
 (https://aws.amazon.com/architecture/icons/, release 07312026) and are
@@ -39,6 +41,7 @@ ICONS = {
     "cfn": "Architecture-Service-Icons_07312026/Arch_Management-Tools/48/Arch_AWS-CloudFormation_48.svg",
     "s3": "Architecture-Service-Icons_07312026/Arch_Storage/48/Arch_Amazon-Simple-Storage-Service_48.svg",
     "users": "Resource-Icons_07312026/Res_General-Icons/Res_48_Light/Res_Users_48_Light.svg",
+    "iamrole": "Resource-Icons_07312026/Res_Security-Identity/Res_AWS-Identity-Access-Management_Role_48.svg",
 }
 
 
@@ -102,8 +105,8 @@ def build(icon_root: Path, product: str) -> str:
 
     # client outside the AWS Cloud
     d.icon("users", 52, 340, 64)
-    d.lines(84, 425, ["Users / applications", "(source IPs in AllowedCidr)"] if kv
-            else ["Administrators / monitoring", "(source IPs in AllowedCidr)"],
+    d.lines(84, 425, ["Users / applications", "(AllowedCidr; SSH: SshCidr)"] if kv
+            else ["Administrators / monitoring", "(AllowedCidr; SSH: SshCidr)"],
             size=12, anchor="middle")
 
     # groups
@@ -114,29 +117,34 @@ def build(icon_root: Path, product: str) -> str:
     d.group(520, 198, 680, 422, "#00A4A6", "Subnet (existing - SubnetId parameter)", icon="subnet",
             fill="#E6F6F7")
     d.group(560, 250, 520, 340, "#DD344C", "Security group (created by the stack)", fill="#FFFFFF")
-    ports = (["Inbound tcp 8000 (OpenAI API) and tcp 22 (SSH)", "from AllowedCidr only"] if kv
-             else ["Inbound tcp 8080 (health) and tcp 22 (SSH)", "from AllowedCidr only"])
+    ports = (["Inbound tcp 8000 (OpenAI API) from AllowedCidr only,", "tcp 22 (SSH) from SshCidr only"] if kv
+             else ["Inbound tcp 8080 (health) from AllowedCidr only,", "tcp 22 (SSH) from SshCidr only"])
     d.lines(568, 292, ports, size=12, fill="#DD344C")
 
     # CloudFormation stack
     d.icon("cfn", 250, 160, 56)
     d.lines(250, 236, ["AWS CloudFormation", "Quick Launch stack"], size=13, weight="bold")
-    d.lines(250, 274, ["Creates only:", "- 1 security group", "- 1 EC2 instance"], size=12, fill=MUTED)
+    d.lines(250, 274, ["Creates only:", "- 1 security group", "- 1 IAM role + instance profile",
+                       "- 1 EC2 instance with " + ("1 EBS volume" if kv else "2 EBS volumes")],
+            size=12, fill=MUTED)
     d.arrow(310, 188, 556, 270, color=MUTED, dashed=True)
     d.text(400, 210, "provisions", size=12, fill=MUTED)
 
     # EC2 instance + root volume
     d.icon("ec2", 600, 350, 64)
     ec2_rows = (["Amazon EC2 instance (created)", "S4 KV AMI from AWS Marketplace",
-                 "vLLM OpenAI-compatible API :8000 (/v1)", "GPU instance, default g6.xlarge",
-                 "IMDSv2 required; optional key pair (KeyName)"] if kv
+                 "vLLM OpenAI-compatible API :8000 (/v1), API key", "generated on first boot; GPU, default g6.xlarge",
+                 "IMDSv2 required; SSM Session Manager or optional key pair"] if kv
                 else ["Amazon EC2 instance (created)", "S4 Weights AMI from AWS Marketplace",
                       "Checkpoint runner, health :8080", "GPU instance, default g6.xlarge",
-                      "IMDSv2 required; optional key pair (KeyName)"])
+                      "IMDSv2 required; SSM Session Manager or optional key pair"])
     d.text(680, 372, ec2_rows[0], size=14, weight="bold")
     d.lines(680, 392, ec2_rows[1:], size=12, fill=MUTED)
     d.icon("ebs", 608, 480, 48)
-    d.lines(668, 500, ["Amazon EBS root volume (created with the instance)", "gp3, encrypted"],
+    d.lines(668, 500, ["Amazon EBS root volume (RootVolumeSize, default 200 GiB;",
+                       "holds the model cache); gp3, encrypted, deleted with the instance"] if kv
+            else ["Amazon EBS volumes (created with the instance): root 120 GiB",
+                  "and checkpoint cache; gp3, encrypted, deleted with the instance"],
             size=12, fill=MUTED)
 
     # client -> instance
@@ -144,17 +152,26 @@ def build(icon_root: Path, product: str) -> str:
     d.lines(250, 360, ["tcp 8000 OpenAI API, tcp 22 SSH"] if kv
             else ["tcp 8080 health, tcp 22 SSH"], size=12)
 
-    if not kv:
-        d.icon("s3", 250, 470, 56)
-        d.lines(250, 546, ["Amazon S3 bucket", "(your existing checkpoint registry;",
+    if kv:
+        d.icon("iamrole", 250, 470, 44)
+        d.lines(302, 484, ["IAM role + instance profile", "(created, attached to the instance):",
+                           "SSM Session Manager,", "CloudWatch metrics (S4KV)"], size=12)
+    else:
+        d.icon("s3", 250, 450, 56)
+        d.lines(250, 526, ["Amazon S3 bucket", "(your existing checkpoint registry;",
                            " not created by this stack)"], size=12)
-        d.arrow(598, 400, 312, 480, both=True)
-        d.lines(350, 492, ["compressed checkpoints", "(S3 API)"], size=12)
+        d.arrow(598, 400, 312, 462, both=True)
+        d.lines(350, 470, ["compressed checkpoints", "(S3 API)"], size=12)
+        d.icon("iamrole", 250, 584, 40)
+        d.lines(298, 596, ["IAM role + instance profile (created):",
+                           "RegisterUsage; S3 Get/Put/List only in",
+                           "RegistryS3Prefix; SSM; CloudWatch"], size=11, gap=14)
 
-    note = ("Not created by this template: load balancer, NAT or internet gateway, IAM role."
+    note = ("Not created by this template: load balancer, NAT or internet gateway. "
+            "The model is downloaded from Hugging Face through the subnet's internet route."
             if kv else
-            "Not created by this template: load balancer, NAT or internet gateway, IAM role "
-            "(attach your own instance role for S3).")
+            "Not created by this template: S3 bucket, load balancer, NAT or internet gateway. "
+            "The subnet needs a route to Amazon S3 and AWS Marketplace Metering.")
     d.text(30, 702, note, size=12, fill=MUTED)
     return d.render()
 
