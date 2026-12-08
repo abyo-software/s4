@@ -21,6 +21,10 @@ Submitting is a separate, deliberate step.
       --template-url https://abyo-mp-cft-393886308285.s3.amazonaws.com/cft/gpu-gw-1.5.3.yaml \
       --version-title 1.5.3 --release-notes ... --usage ...
 
+  # change sets older than 90 days are not listed: pass the describe-entity
+  # output as --previous plus --from-version <title> (and, for AMIs,
+  # --access-role-arn <ingestion role>, optionally --architecture-diagram <url>)
+
   # restrict: entity = describe-entity output; versions matched by title
   changeset.py restrict --entity entity.json --versions 1.4.1,1.5.0,1.5.1,1.5.2
 """
@@ -50,9 +54,104 @@ def details_of(change: dict) -> dict:
     return json.loads(change["Details"])
 
 
-def previous_add(path: str, entity_type_prefix: str) -> tuple[dict, dict]:
+def _ami_source(src: dict, access_role_arn: str | None) -> dict:
+    if not access_role_arn:
+        sys.exit("--previous is a describe-entity document: pass --access-role-arn "
+                 "(the AMI ingestion role; the entity does not expose it)")
+    osd = src["OperatingSystem"]
+    out = {
+        "AmiId": src["Image"],
+        "AccessRoleArn": access_role_arn,
+        "UserName": osd["Username"],
+        "OperatingSystemName": osd["Name"],
+        "OperatingSystemVersion": osd["Version"],
+    }
+    if osd.get("ScanningPort") is not None:
+        out["ScanningPort"] = osd["ScanningPort"]
+    return out
+
+
+def entity_version_as_add(ent: dict, entity_type_prefix: str, a: argparse.Namespace) -> tuple[dict, dict]:
+    """Rebuild an AddDeliveryOptions DetailsDocument from a live entity version.
+
+    The Catalog API only lists change sets from the last 90 days, so after a
+    quiet period there is no previous change set to copy. describe-entity
+    still has every version, in a different (read) schema; map it back.
+    """
+    if not ent["EntityType"].startswith(entity_type_prefix):
+        sys.exit(f"entity type {ent['EntityType']} is not {entity_type_prefix}")
+    if not a.from_version:
+        sys.exit("--previous is a describe-entity document: pass --from-version <VersionTitle>")
+    details = ent.get("DetailsDocument") or json.loads(ent["Details"])
+    ver = next((v for v in details.get("Versions", []) if v.get("VersionTitle") == a.from_version), None)
+    if ver is None:
+        sys.exit(f"version {a.from_version!r} not found on {ent['EntityIdentifier']}")
+    sources = {s["Id"]: s for s in ver.get("Sources", [])}
+    opts = []
+    for opt in ver["DeliveryOptions"]:
+        kind = opt["Type"]
+        src = sources[opt["SourceId"]]
+        usage = (opt.get("Instructions") or {}).get("Usage", "")
+        if kind == "Helm":
+            images = [i for s in sources.values() if s["Type"] == "DockerImages" for i in s["Images"]]
+            helm = {
+                "CompatibleServices": opt["Compatibility"]["AWSServices"],
+                "ContainerImages": images,
+                "HelmChartUri": src["HelmChartUri"],
+                "Description": opt["ShortDescription"],
+                "UsageInstructions": usage,
+            }
+            for k in ("MarketplaceServiceAccountName", "ReleaseName", "Namespace"):
+                if opt.get(k):
+                    helm[k] = opt[k]
+            if opt.get("OverrideParameters"):
+                helm["OverrideParameters"] = [
+                    {"Key": p["Key"], "DefaultValue": p["Default"]} for p in opt["OverrideParameters"]
+                ]
+            opts.append({"DeliveryOptionTitle": opt["Title"], "Details": {"HelmDeliveryOptionDetails": helm}})
+        elif kind == "AmazonMachineImage":
+            rec = opt.get("Recommendations") or {}
+            det = {
+                "AmiSource": _ami_source(src, a.access_role_arn),
+                "UsageInstructions": usage,
+                "RecommendedInstanceType": rec["InstanceType"],
+                "SecurityGroups": [
+                    {"IpProtocol": g["Protocol"], "FromPort": g["FromPort"], "ToPort": g["ToPort"],
+                     "IpRanges": g["CidrIps"]}
+                    for g in rec.get("SecurityGroups", [])
+                ],
+            }
+            opts.append({"Details": {"AmiDeliveryOptionDetails": det}})
+        elif kind == "CloudFormationTemplate":
+            diagram = a.architecture_diagram or src.get("ArchitectureDiagram")
+            tsrc = []
+            for sp in src.get("SourceParameters", []):
+                tsrc.append({"ParameterName": sp["ParameterName"],
+                             "AmiSource": _ami_source(sources[sp["SourceId"]], a.access_role_arn)})
+            det = {
+                "ShortDescription": opt["ShortDescription"],
+                "LongDescription": opt["LongDescription"],
+                "UsageInstructions": usage,
+                "RecommendedInstanceType": (opt.get("Recommendations") or {})["InstanceType"],
+                "ArchitectureDiagram": diagram,
+                "Template": src["Template"],
+                "TemplateSources": tsrc,
+            }
+            opts.append({"DeliveryOptionTitle": opt["Title"],
+                         "Details": {"DeploymentTemplateDeliveryOptionDetails": det}})
+        else:
+            sys.exit(f"delivery option type {kind} not supported; extend this script")
+    # drop the "@<revision>" suffix so a later unrelated change does not stale it
+    entity = {"Type": ent["EntityType"], "Identifier": ent["EntityIdentifier"].split("@")[0]}
+    return entity, {"Version": {"VersionTitle": ver["VersionTitle"]}, "DeliveryOptions": opts}
+
+
+def previous_add(a: argparse.Namespace, entity_type_prefix: str) -> tuple[dict, dict]:
+    path = a.previous
     with open(path, encoding="utf-8") as f:
         doc = json.load(f)
+    if "EntityType" in doc:
+        return entity_version_as_add(doc, entity_type_prefix, a)
     for ch in doc.get("ChangeSet", []):
         if ch.get("ChangeType") == "AddDeliveryOptions" and ch["Entity"]["Type"].startswith(
             entity_type_prefix
@@ -72,7 +171,7 @@ def entity_ref(entity: dict) -> dict:
 
 
 def container_add(a: argparse.Namespace) -> list:
-    entity, prev = previous_add(a.previous, "ContainerProduct")
+    entity, prev = previous_add(a, "ContainerProduct")
     new = copy.deepcopy(prev)
     new["Version"] = {"VersionTitle": a.version_title, "ReleaseNotes": read_text(a.release_notes)}
     usage = read_text(a.usage)
@@ -107,7 +206,7 @@ def replace_strings(node, pred, value, hits: list):
 
 
 def ami_add(a: argparse.Namespace) -> list:
-    entity, prev = previous_add(a.previous, "AmiProduct")
+    entity, prev = previous_add(a, "AmiProduct")
     new = copy.deepcopy(prev)
     new["Version"] = {"VersionTitle": a.version_title, "ReleaseNotes": read_text(a.release_notes)}
     usage = read_text(a.usage)
@@ -175,6 +274,9 @@ def main() -> None:
     c.add_argument("--version-title", required=True)
     c.add_argument("--release-notes", required=True)
     c.add_argument("--usage", required=True)
+    c.add_argument("--from-version", help="with a describe-entity --previous: VersionTitle to copy")
+    c.add_argument("--access-role-arn")
+    c.add_argument("--architecture-diagram")
     m = sub.add_parser("ami-add")
     m.add_argument("--previous", required=True)
     m.add_argument("--ami-id", required=True)
@@ -182,6 +284,9 @@ def main() -> None:
     m.add_argument("--version-title", required=True)
     m.add_argument("--release-notes", required=True)
     m.add_argument("--usage", required=True)
+    m.add_argument("--from-version", help="with a describe-entity --previous: VersionTitle to copy")
+    m.add_argument("--access-role-arn", help="AMI ingestion role (needed with a describe-entity --previous)")
+    m.add_argument("--architecture-diagram", help="CloudFormation option diagram URL (default: previous)")
     r = sub.add_parser("restrict")
     r.add_argument("--entity", required=True)
     r.add_argument("--versions", required=True)
