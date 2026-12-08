@@ -133,6 +133,15 @@ pub struct S3Config {
     ///
     /// Default: 900 (15 minutes)
     pub presigned_url_max_skew_time_secs: u32,
+
+    /// v0.13.0-s4.2: maximum allowed difference, in seconds, between a
+    /// header-signed (SigV4 `Authorization`) request's `x-amz-date` and the
+    /// server clock, in either direction. Requests outside the window are
+    /// rejected with `RequestTimeTooSkewed`, which bounds how long a
+    /// captured request can be replayed. `0` disables the check.
+    ///
+    /// Default: 900 (15 minutes, same as AWS S3)
+    pub request_max_skew_time_secs: u32,
 }
 
 impl Default for S3Config {
@@ -144,6 +153,7 @@ impl Default for S3Config {
             form_max_fields_size: 20 * 1024 * 1024,            // 20 MB
             form_max_parts: 1000,
             presigned_url_max_skew_time_secs: 900, // 15 minutes
+            request_max_skew_time_secs: 900,       // 15 minutes
         }
     }
 }
@@ -349,6 +359,7 @@ mod tests {
             form_max_fields_size: 5 * 1024 * 1024,
             form_max_parts: 500,
             presigned_url_max_skew_time_secs: 600,
+            request_max_skew_time_secs: 300,
         };
 
         let json = serde_json::to_string(&config).expect("serialize failed");

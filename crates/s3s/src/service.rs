@@ -185,11 +185,18 @@ impl S3ServiceBuilder {
     /// pre-registered keys, or with [`AcceptAnyAuth`] to accept any access
     /// key. Default `false` keeps the upstream-strict behaviour.
     ///
-    /// Designed for an S3-compatibility gateway that sits behind a VPC/SG and
-    /// re-signs to the real backend with its own IRSA/instance-role
-    /// credentials, where verifying the client signature would force every
-    /// caller to use the same one-and-only AKID the gateway happens to have
-    /// loaded.
+    /// # Security
+    ///
+    /// **With this flag on, the service performs no authentication at all**:
+    /// any caller who can reach the listener can act as any access key, and
+    /// a gateway that re-signs to a backend with its own credentials hands
+    /// those credentials' full reach to every such caller. Only enable it
+    /// when something in front of the service has already authenticated the
+    /// request. Signed-header coverage, the algorithm check and the
+    /// `x-amz-date` replay window are still enforced (v0.13.0-s4.2).
+    ///
+    /// s4-server 1.4.1 – 1.5.2 turned this on unconditionally; 1.5.3 makes it
+    /// an explicit opt-in (`--insecure-skip-signature-verification`).
     ///
     /// [`SimpleAuth`]: crate::auth::SimpleAuth
     /// [`AcceptAnyAuth`]: crate::auth::AcceptAnyAuth

@@ -13,7 +13,7 @@
 edition = "2024"
 rust-version = "1.92.0"
 name = "s3s"
-version = "0.13.0-s4.1"
+version = "0.13.0-s4.2"
 publish = false
 build = false
 autolib = false

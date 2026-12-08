@@ -24,6 +24,9 @@ mod multipart;
 #[cfg(test)]
 mod tests;
 
+#[cfg(test)]
+mod signature_verify_tests;
+
 use crate::access::{S3Access, S3AccessContext};
 use crate::auth::{Credentials, S3Auth};
 use crate::config::S3ConfigProvider;

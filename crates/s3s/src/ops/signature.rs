@@ -29,6 +29,100 @@ use tracing::debug;
 /// Maximum allowed size for STS request body (8KB should be enough for operations like `AssumeRole`)
 const MAX_STS_BODY_SIZE: usize = 8192;
 
+/// v0.13.0-s4.2: the only SigV4 header-auth algorithm this verifier
+/// implements. Anything else (including `AWS4-ECDSA-P256-SHA256`, which is
+/// verified — if at all — by a layer in front of s3s) is rejected instead of
+/// being HMAC-checked under a mislabelled algorithm.
+const SIGV4_HMAC_ALGORITHM: &str = "AWS4-HMAC-SHA256";
+
+/// Which SigV4 flavour a signed-header coverage check is running for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum CoverageMode {
+    /// `Authorization: AWS4-HMAC-SHA256 ... SignedHeaders=...`
+    HeaderAuth,
+    /// `?X-Amz-SignedHeaders=...` presigned URL
+    PresignedUrl,
+}
+
+/// v0.13.0-s4.2: constant-time string equality for signature comparison.
+pub(crate) fn signature_eq(a: &str, b: &str) -> bool {
+    let (a, b) = (a.as_bytes(), b.as_bytes());
+    if a.len() != b.len() {
+        return false;
+    }
+    a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
+}
+
+/// v0.13.0-s4.2: signed-header coverage check (same defect class as Ceph
+/// CVE-2026-54330).
+///
+/// `SignedHeaders` is chosen by the client. Before this check the verifier
+/// only canonicalised the headers the client *listed*, so any header the
+/// client left out of the list could be added or changed after signing
+/// without invalidating the signature — e.g. a presigned `PUT` URL replayed
+/// with an extra `x-amz-copy-source` header turned into a `CopyObject`.
+///
+/// Rules (mirroring AWS S3):
+/// * `host` must be signed;
+/// * every header named in `SignedHeaders` must be present in the request
+///   (`host` may come from the `:authority` pseudo-header on HTTP/2+);
+/// * every `x-amz-*` header present in the request must be signed. For
+///   presigned URLs `x-amz-content-sha256` is exempt, because a presigned
+///   URL's payload is always `UNSIGNED-PAYLOAD` and the header does not
+///   enter the canonical request.
+pub(crate) fn check_signed_header_coverage(
+    hs: &OrderedHeaders<'_>,
+    signed_headers: &[impl AsRef<str>],
+    mode: CoverageMode,
+    host_from_authority: bool,
+) -> S3Result<()> {
+    let is_signed = |name: &str| {
+        signed_headers
+            .iter()
+            .any(|s| s.as_ref().eq_ignore_ascii_case(name))
+    };
+
+    if !is_signed("host") {
+        return Err(s3_error!(
+            AccessDenied,
+            "the host header must be included in SignedHeaders"
+        ));
+    }
+
+    for name in signed_headers {
+        let name = name.as_ref();
+        let lower = name.to_ascii_lowercase();
+        let present = hs.get_all(&lower).next().is_some();
+        if !present && !(lower == "host" && host_from_authority) {
+            return Err(s3_error!(
+                AccessDenied,
+                "header '{}' is listed in SignedHeaders but is missing from the request",
+                name
+            ));
+        }
+    }
+
+    for &(name, _) in hs.as_ref() {
+        if !name.starts_with("x-amz-") {
+            continue;
+        }
+        if mode == CoverageMode::PresignedUrl
+            && name == crate::header::X_AMZ_CONTENT_SHA256.as_str()
+        {
+            continue;
+        }
+        if !is_signed(name) {
+            return Err(s3_error!(
+                AccessDenied,
+                "There were headers present in the request which were not signed: {}",
+                name
+            ));
+        }
+    }
+
+    Ok(())
+}
+
 fn extract_amz_content_sha256<'a>(
     hs: &'_ OrderedHeaders<'a>,
 ) -> S3Result<Option<AmzContentSha256<'a>>> {
@@ -252,7 +346,7 @@ impl SignatureContext<'_> {
             sig_v4::calculate_signature(string_to_sign, &secret_key, &amz_date, region, service);
 
         let expected_signature = info.x_amz_signature;
-        if signature != expected_signature {
+        if !signature_eq(&signature, &expected_signature) {
             if self.skip_verification {
                 debug!(?signature, expected=?expected_signature, "signature mismatch (NoVerify mode — accepted)");
             } else {
@@ -334,6 +428,18 @@ impl SignatureContext<'_> {
             ));
         }
 
+        // v0.13.0-s4.2: signed-header coverage (CVE-2026-54330 class).
+        let host_from_authority = matches!(
+            self.req_version,
+            ::http::Version::HTTP_2 | ::http::Version::HTTP_3
+        ) && self.req_uri.authority().is_some();
+        check_signed_header_coverage(
+            &self.hs,
+            &presigned_url.signed_headers,
+            CoverageMode::PresignedUrl,
+            host_from_authority,
+        )?;
+
         let signature = {
             let headers =
                 self.hs
@@ -367,7 +473,7 @@ impl SignatureContext<'_> {
         };
 
         let expected_signature = presigned_url.signature;
-        if signature != expected_signature {
+        if !signature_eq(&signature, &expected_signature) {
             if self.skip_verification {
                 debug!(?signature, expected=?expected_signature, "signature mismatch (NoVerify mode — accepted)");
             } else {
@@ -393,6 +499,15 @@ impl SignatureContext<'_> {
             a.signed_headers.sort_unstable();
             a
         };
+        // v0.13.0-s4.2: only HMAC-SHA256 is verified here. Previously the
+        // algorithm token was parsed but never checked.
+        if authorization.algorithm != SIGV4_HMAC_ALGORITHM {
+            return Err(s3_error!(
+                NotImplemented,
+                "authorization algorithm other than AWS4-HMAC-SHA256 is not implemented"
+            ));
+        }
+
         let region = authorization.credential.aws_region;
         let service = authorization.credential.aws_service;
 
@@ -406,6 +521,18 @@ impl SignatureContext<'_> {
 
         let auth = require_auth(self.auth)?;
 
+        // v0.13.0-s4.2: signed-header coverage (CVE-2026-54330 class). Runs
+        // before the secret lookup so an unsigned `x-amz-*` header is
+        // rejected regardless of which access key is claimed.
+        let host_from_authority =
+            self.req_version == ::http::Version::HTTP_2 && self.req_uri.authority().is_some();
+        check_signed_header_coverage(
+            &self.hs,
+            &authorization.signed_headers,
+            CoverageMode::HeaderAuth,
+            host_from_authority,
+        )?;
+
         let amz_content_sha256 = extract_amz_content_sha256(&self.hs)?;
 
         if service == "s3" && amz_content_sha256.is_none() {
@@ -418,6 +545,25 @@ impl SignatureContext<'_> {
         let amz_date = extract_amz_date(&self.hs)?
             .ok_or_else(|| invalid_request!("missing header: x-amz-date"))?;
 
+        // v0.13.0-s4.2: replay window. AWS rejects header-signed requests
+        // whose x-amz-date is more than 15 minutes away from server time;
+        // before this check a captured request stayed valid forever.
+        {
+            let max_skew = self.config.snapshot().request_max_skew_time_secs;
+            if max_skew > 0 {
+                let date = amz_date
+                    .to_time()
+                    .ok_or_else(|| invalid_request!("invalid header: x-amz-date"))?;
+                let skew = (time::OffsetDateTime::now_utc() - date).abs();
+                if skew > time::Duration::seconds(i64::from(max_skew)) {
+                    return Err(s3_error!(
+                        RequestTimeTooSkewed,
+                        "The difference between the request time and the server's time is too large."
+                    ));
+                }
+            }
+        }
+
         let is_stream = amz_content_sha256.is_some_and(|v| v.is_streaming());
 
         let signature = {
@@ -425,8 +571,8 @@ impl SignatureContext<'_> {
             let uri_path = &self.decoded_uri_path;
             let query_strings: &[(String, String)] = self.qs.as_ref().map_or(&[], AsRef::as_ref);
 
-            // FIXME: throw error if any signed header is not in the request
-            // `host` header need to be special handled
+            // Signed-header coverage (including "every signed header is
+            // present") is enforced above by `check_signed_header_coverage`.
 
             // here requires that `auth.signed_headers` is sorted
             let headers =
@@ -535,7 +681,7 @@ impl SignatureContext<'_> {
         };
 
         let expected_signature = authorization.signature;
-        if signature != expected_signature {
+        if !signature_eq(&signature, &expected_signature) {
             if self.skip_verification {
                 debug!(?signature, expected=?expected_signature, "signature mismatch (NoVerify mode — accepted)");
             } else {
@@ -656,7 +802,7 @@ impl SignatureContext<'_> {
         debug!(?string_to_sign, "sig_v2 header_auth");
 
         let expected_signature = auth_v2.signature;
-        if signature != expected_signature {
+        if !signature_eq(&signature, &expected_signature) {
             if self.skip_verification {
                 debug!(?signature, expected=?expected_signature, "signature mismatch (NoVerify mode — accepted)");
             } else {
@@ -694,7 +840,7 @@ impl SignatureContext<'_> {
         let signature = sig_v2::calculate_signature(&secret_key, string_to_sign);
 
         let expected_signature = info.signature;
-        if signature != expected_signature {
+        if !signature_eq(&signature, &expected_signature) {
             if self.skip_verification {
                 debug!(?signature, expected=?expected_signature, "signature mismatch (NoVerify mode — accepted)");
             } else {
@@ -736,7 +882,7 @@ impl SignatureContext<'_> {
         let signature = sig_v2::calculate_signature(&secret_key, &string_to_sign);
 
         let expected_signature = presigned_url.signature;
-        if signature != expected_signature {
+        if !signature_eq(&signature, &expected_signature) {
             if self.skip_verification {
                 debug!(?signature, expected=?expected_signature, "signature mismatch (NoVerify mode — accepted)");
             } else {
