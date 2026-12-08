@@ -1,0 +1,13 @@
+S4 Weights runs the checkpoint-codec runner as the systemd service s4weights-runner, with a health endpoint on tcp 8080. Your PyTorch training code on the instance saves and loads checkpoints with s4weights (GPU compression, bit-exact) to your S3 bucket.
+
+1. Create (or pick) an S3 bucket in the Region you launch in. You do not need to create an IAM role.
+
+2. CloudFormation Quick Launch: set RegistryS3Bucket to that bucket and RegistryS3Prefix to a key prefix (default s4weights/checkpoints), choose VpcId and a SubnetId that can reach Amazon S3 (public IP, NAT, or an S3 gateway endpoint), AllowedCidr for tcp 8080 (default 10.0.0.0/8), and optionally KeyName and SshCidr. Acknowledge the IAM capability. The stack creates a security group, an IAM role and instance profile (s3:GetObject/PutObject/ListBucket limited to RegistryS3Prefix in RegistryS3Bucket; SSM Session Manager; CloudWatch metrics) and the instance with encrypted gp3 root (120 GiB) and checkpoint-cache volumes.
+
+3. At boot the instance writes a small marker object (<prefix>/.s4weights-registry) to check S3 access, then starts the runner, usually within 5 minutes. The stack output HealthCheck shows the URL:
+   curl http://<private-ip>:8080/health
+   AWS meters the instance-hours of this AMI; the runner makes no metering calls.
+
+4. Administration: connect with AWS Systems Manager Session Manager (no key pair needed) or SSH as ubuntu. Logs: sudo journalctl -u s4weights-runner ; boot log: /var/log/s4weights/userdata.log ; settings: /etc/s4weights/s4weights.env
+
+5. Launching the AMI without the template: attach an instance profile with the S3 permissions in step 2, use a /dev/sda1 root of at least 120 GiB, and pass user data that exports S4WEIGHTS_REGISTRY_S3_BUCKET, S4WEIGHTS_REGISTRY_S3_PREFIX and S4WEIGHTS_METERING_MODE=off, writes the marker object, and runs /opt/s4weights/userdata.sh, as the Quick Launch template does.

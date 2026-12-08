@@ -1,0 +1,286 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  S4 Weights - AWS Marketplace CloudFormation Quick Launch. Launches one GPU EC2
+  instance from the S4 Weights AMI and starts the checkpoint-codec runner
+  (health on tcp 8080). Creates a security group, an IAM role and instance
+  profile (S3 read/write/list limited to the RegistryS3Bucket/RegistryS3Prefix
+  you give, SSM management, CloudWatch metrics in namespace S4Weights), an encrypted gp3 root volume and an
+  encrypted gp3 checkpoint-cache volume. The S3 bucket must already exist.
+  Served from s3://abyo-mp-cft-393886308285/cft/s4weights-20261208.yaml.
+
+Metadata:
+  AWS::CloudFormation::Interface:
+    ParameterGroups:
+      - Label: {default: Checkpoint registry (existing S3 bucket)}
+        Parameters: [RegistryS3Bucket, RegistryS3Prefix, CodecMode]
+      - Label: {default: Network}
+        Parameters: [VpcId, SubnetId, AllowedCidr, SshCidr]
+      - Label: {default: Instance}
+        Parameters: [InstanceType, KeyName, CheckpointCacheVolumeSize, AmiId]
+
+Parameters:
+  AmiId:
+    Type: AWS::EC2::Image::Id
+    Description: The S4 Weights AMI id (filled in by AWS Marketplace Quick Launch).
+
+  InstanceType:
+    Type: String
+    Default: g6.xlarge
+    AllowedValues:
+      - g6.xlarge
+      - g6.2xlarge
+      - g6.4xlarge
+      - g6.8xlarge
+      - g6.12xlarge
+      - g6.16xlarge
+      - g6.24xlarge
+      - g6.48xlarge
+      - g6e.xlarge
+      - g6e.2xlarge
+      - g6e.4xlarge
+      - g6e.8xlarge
+      - g6e.12xlarge
+      - g6e.16xlarge
+      - g6e.24xlarge
+      - g6e.48xlarge
+    Description: >-
+      GPU instance type (NVIDIA L4 on g6, L40S on g6e). The type must be offered
+      in the Availability Zone of SubnetId.
+
+  RegistryS3Bucket:
+    Type: String
+    AllowedPattern: "^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$"
+    ConstraintDescription: An existing S3 bucket name (3-63 characters, lowercase letters, digits, . -).
+    Description: >-
+      Existing S3 bucket, in this Region, for the compressed checkpoints. The
+      instance role can read, write and list only RegistryS3Prefix in it.
+
+  RegistryS3Prefix:
+    Type: String
+    Default: s4weights/checkpoints
+    AllowedPattern: "^[A-Za-z0-9][A-Za-z0-9._/-]{0,200}[A-Za-z0-9._-]$"
+    ConstraintDescription: A key prefix without leading or trailing slash (letters, digits, . _ / -).
+    Description: Key prefix in RegistryS3Bucket for the checkpoints and manifest.
+
+  CodecMode:
+    Type: String
+    Default: max-ratio
+    AllowedValues:
+      - max-ratio
+      - max-throughput
+    Description: >-
+      max-ratio: smallest checkpoints (exponent ANS + mantissa GDeflate).
+      max-throughput: shortest save/load time (exponent ANS only).
+
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+    Description: Existing VPC to launch into.
+
+  SubnetId:
+    Type: AWS::EC2::Subnet::Id
+    Description: >-
+      Existing subnet in VpcId. It needs a route to Amazon S3 and to the AWS
+      Marketplace Metering API (public IP, NAT, or VPC endpoints).
+
+  AllowedCidr:
+    Type: String
+    Default: 10.0.0.0/8
+    AllowedPattern: "^(\\d{1,3}\\.){3}\\d{1,3}/\\d{1,2}$"
+    ConstraintDescription: An IPv4 CIDR such as 10.0.0.0/8.
+    Description: CIDR allowed to reach the runner health endpoint on tcp 8080.
+
+  SshCidr:
+    Type: String
+    Default: 10.0.0.0/8
+    AllowedPattern: "^(\\d{1,3}\\.){3}\\d{1,3}/\\d{1,2}$"
+    ConstraintDescription: An IPv4 CIDR such as 10.0.0.0/8.
+    Description: CIDR allowed to reach SSH (tcp 22). Used only if you set KeyName.
+
+  KeyName:
+    Type: String
+    Default: ""
+    Description: >-
+      Optional existing EC2 key pair for SSH as user ubuntu. Leave empty to
+      manage the instance with AWS Systems Manager Session Manager only.
+
+  CheckpointCacheVolumeSize:
+    Type: Number
+    Default: 200
+    MinValue: 50
+    MaxValue: 16384
+    Description: >-
+      Size in GiB of the encrypted gp3 local checkpoint cache
+      (/var/lib/s4weights/cache). Deleted with the instance; the durable copy
+      of every checkpoint is in S3.
+
+Conditions:
+  HasKey: !Not [!Equals [!Ref KeyName, ""]]
+
+Resources:
+  SecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: !Sub "S4 Weights runner (${AWS::StackName})"
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 8080
+          ToPort: 8080
+          CidrIp: !Ref AllowedCidr
+          Description: Runner health endpoint
+        - IpProtocol: tcp
+          FromPort: 22
+          ToPort: 22
+          CidrIp: !Ref SshCidr
+          Description: SSH administration
+      SecurityGroupEgress:
+        - IpProtocol: "-1"
+          CidrIp: 0.0.0.0/0
+          Description: Outbound (S3, AWS Marketplace Metering, AWS APIs)
+
+  InstanceRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Description: S4 Weights instance role (scoped S3 registry, SSM, CloudWatch S4Weights)
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ec2.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub "arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore"
+      Policies:
+        - PolicyName: s4weights-registry-s3
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:PutObject
+                Resource: !Sub "arn:${AWS::Partition}:s3:::${RegistryS3Bucket}/${RegistryS3Prefix}/*"
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !Sub "arn:${AWS::Partition}:s3:::${RegistryS3Bucket}"
+                Condition:
+                  StringLike:
+                    s3:prefix:
+                      - !Sub "${RegistryS3Prefix}/*"
+        - PolicyName: s4weights-cloudwatch-metrics
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: cloudwatch:PutMetricData
+                Resource: "*"
+                Condition:
+                  StringEquals:
+                    cloudwatch:namespace: S4Weights
+
+  InstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles:
+        - !Ref InstanceRole
+
+  Instance:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref AmiId
+      InstanceType: !Ref InstanceType
+      SubnetId: !Ref SubnetId
+      KeyName: !If [HasKey, !Ref KeyName, !Ref "AWS::NoValue"]
+      SecurityGroupIds:
+        - !Ref SecurityGroup
+      IamInstanceProfile: !Ref InstanceProfile
+      MetadataOptions:
+        HttpTokens: required
+        HttpEndpoint: enabled
+      PropagateTagsToVolumeOnCreation: true
+      BlockDeviceMappings:
+        - DeviceName: /dev/sda1
+          Ebs:
+            VolumeSize: 120
+            VolumeType: gp3
+            Encrypted: true
+            DeleteOnTermination: true
+        - DeviceName: /dev/sdf
+          Ebs:
+            VolumeSize: !Ref CheckpointCacheVolumeSize
+            VolumeType: gp3
+            Encrypted: true
+            DeleteOnTermination: true
+      UserData:
+        Fn::Base64:
+          Fn::Sub:
+            - |
+              #!/bin/bash
+              # Export the stack parameters and run the boot script baked into the AMI.
+              set -euo pipefail
+              mkdir -p /var/log/s4weights
+              # Nitro instances expose EBS as NVMe and Ubuntu does not create the
+              # /dev/sdf alias, so pass the unmounted non-root EBS volume by name.
+              CACHE_DEV=/dev/sdf
+              ROOT_DISK="$(lsblk -no PKNAME "$(findmnt -no SOURCE /)" | head -1)"
+              for d in /dev/nvme*n1; do
+                [ -b "$d" ] || continue
+                [ "$(basename "$d")" = "$ROOT_DISK" ] && continue
+                lsblk -dno MODEL "$d" | grep -qi 'Elastic Block Store' || continue
+                lsblk -no MOUNTPOINT "$d" | grep -q . && continue
+                CACHE_DEV="$d"
+                break
+              done
+              export S4WEIGHTS_REGISTRY_S3_BUCKET='${BucketSub}'
+              export S4WEIGHTS_REGISTRY_S3_PREFIX='${PrefixSub}'
+              export S4WEIGHTS_CODEC_MODE='${CodecModeSub}'
+              # RegisterUsage works only in ECS tasks and EKS pods; on EC2 it
+              # returns PlatformNotSupportedException. AWS enforces the
+              # subscription for this paid AMI at launch and meters
+              # instance-hours itself, so the runner skips the call.
+              export S4WEIGHTS_METERING_MODE='off'
+              export S4WEIGHTS_CONTROL_PORT='8080'
+              export S4WEIGHTS_CACHE_DEV="$CACHE_DEV"
+              export AWS_REGION='${AWS::Region}'
+              export AWS_DEFAULT_REGION='${AWS::Region}'
+              # The baked pre-flight lists the prefix, and an empty prefix lists
+              # nothing (exit 1). Write a small marker object under the prefix
+              # first (PutObject is in the role); retry while the new instance
+              # role propagates.
+              for i in $(seq 1 18); do
+                if echo "S4 Weights checkpoint registry" | aws s3 cp - \
+                    "s3://$S4WEIGHTS_REGISTRY_S3_BUCKET/$S4WEIGHTS_REGISTRY_S3_PREFIX/.s4weights-registry" \
+                    --region "$AWS_REGION" --only-show-errors; then
+                  break
+                fi
+                sleep 10
+              done
+              if [ -x /opt/s4weights/userdata.sh ]; then
+                exec /opt/s4weights/userdata.sh
+              fi
+              echo 'FATAL: /opt/s4weights/userdata.sh missing - not an S4 Weights AMI' >&2
+              exit 1
+            - BucketSub: !Ref RegistryS3Bucket
+              PrefixSub: !Ref RegistryS3Prefix
+              CodecModeSub: !Ref CodecMode
+      Tags:
+        - Key: Name
+          Value: !Sub "${AWS::StackName}-s4weights"
+
+Outputs:
+  InstanceId:
+    Description: EC2 instance id
+    Value: !Ref Instance
+  PrivateIp:
+    Description: Private IP address of the instance
+    Value: !GetAtt Instance.PrivateIp
+  HealthCheck:
+    Description: Runner health endpoint (private IP)
+    Value: !Sub "http://${Instance.PrivateIp}:8080/health"
+  RegistryLocation:
+    Description: S3 location of the compressed checkpoints
+    Value: !Sub "s3://${RegistryS3Bucket}/${RegistryS3Prefix}/"
+  InstanceRoleName:
+    Description: IAM role attached to the instance
+    Value: !Ref InstanceRole

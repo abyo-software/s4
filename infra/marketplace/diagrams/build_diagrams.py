@@ -164,14 +164,14 @@ def build(icon_root: Path, product: str) -> str:
         d.lines(350, 470, ["compressed checkpoints", "(S3 API)"], size=12)
         d.icon("iamrole", 250, 584, 40)
         d.lines(298, 596, ["IAM role + instance profile (created):",
-                           "RegisterUsage; S3 Get/Put/List only in",
-                           "RegistryS3Prefix; SSM; CloudWatch"], size=11, gap=14)
+                           "S3 Get/Put/List only in the prefix;",
+                           "SSM; CloudWatch metrics"], size=11, gap=14)
 
     note = ("Not created by this template: load balancer, NAT or internet gateway. "
             "The model is downloaded from Hugging Face through the subnet's internet route."
             if kv else
             "Not created by this template: S3 bucket, load balancer, NAT or internet gateway. "
-            "The subnet needs a route to Amazon S3 and AWS Marketplace Metering.")
+            "The subnet needs a route to Amazon S3.")
     d.text(30, 702, note, size=12, fill=MUTED)
     return d.render()
 
