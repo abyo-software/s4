@@ -8,7 +8,9 @@ buckets. We take security seriously and welcome coordinated disclosure.
 
 **Please do not open a public GitHub issue for vulnerabilities.**
 
-Instead, email **security@abyo.net** with:
+Instead, report it privately through GitHub private vulnerability reporting:
+**<https://github.com/abyo-software/s4/security/advisories/new>**. If you
+cannot use GitHub, email **contact@abyo.net** instead. Please include:
 
 - A description of the vulnerability
 - Steps to reproduce (or a minimal proof-of-concept)
