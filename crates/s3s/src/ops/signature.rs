@@ -53,8 +53,8 @@ pub(crate) fn signature_eq(a: &str, b: &str) -> bool {
     a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
 
-/// v0.13.0-s4.2: signed-header coverage check (same defect class as Ceph
-/// CVE-2026-54330).
+/// v0.13.0-s4.2: signed-header coverage check (the defect class
+/// reported against several S3 implementations in 2026).
 ///
 /// `SignedHeaders` is chosen by the client. Before this check the verifier
 /// only canonicalised the headers the client *listed*, so any header the
@@ -93,7 +93,7 @@ pub(crate) fn check_signed_header_coverage(
         let name = name.as_ref();
         let lower = name.to_ascii_lowercase();
         let present = hs.get_all(&lower).next().is_some();
-        if !present && !(lower == "host" && host_from_authority) {
+        if !present && (lower != "host" || !host_from_authority) {
             return Err(s3_error!(
                 AccessDenied,
                 "header '{}' is listed in SignedHeaders but is missing from the request",
@@ -346,7 +346,7 @@ impl SignatureContext<'_> {
             sig_v4::calculate_signature(string_to_sign, &secret_key, &amz_date, region, service);
 
         let expected_signature = info.x_amz_signature;
-        if !signature_eq(&signature, &expected_signature) {
+        if !signature_eq(&signature, expected_signature) {
             if self.skip_verification {
                 debug!(?signature, expected=?expected_signature, "signature mismatch (NoVerify mode — accepted)");
             } else {
@@ -428,7 +428,7 @@ impl SignatureContext<'_> {
             ));
         }
 
-        // v0.13.0-s4.2: signed-header coverage (CVE-2026-54330 class).
+        // v0.13.0-s4.2: signed-header coverage (unsigned-header class).
         let host_from_authority = matches!(
             self.req_version,
             ::http::Version::HTTP_2 | ::http::Version::HTTP_3
@@ -473,7 +473,7 @@ impl SignatureContext<'_> {
         };
 
         let expected_signature = presigned_url.signature;
-        if !signature_eq(&signature, &expected_signature) {
+        if !signature_eq(&signature, expected_signature) {
             if self.skip_verification {
                 debug!(?signature, expected=?expected_signature, "signature mismatch (NoVerify mode — accepted)");
             } else {
@@ -521,7 +521,7 @@ impl SignatureContext<'_> {
 
         let auth = require_auth(self.auth)?;
 
-        // v0.13.0-s4.2: signed-header coverage (CVE-2026-54330 class). Runs
+        // v0.13.0-s4.2: signed-header coverage (unsigned-header class). Runs
         // before the secret lookup so an unsigned `x-amz-*` header is
         // rejected regardless of which access key is claimed.
         let host_from_authority =
@@ -681,7 +681,7 @@ impl SignatureContext<'_> {
         };
 
         let expected_signature = authorization.signature;
-        if !signature_eq(&signature, &expected_signature) {
+        if !signature_eq(&signature, expected_signature) {
             if self.skip_verification {
                 debug!(?signature, expected=?expected_signature, "signature mismatch (NoVerify mode — accepted)");
             } else {
@@ -802,7 +802,7 @@ impl SignatureContext<'_> {
         debug!(?string_to_sign, "sig_v2 header_auth");
 
         let expected_signature = auth_v2.signature;
-        if !signature_eq(&signature, &expected_signature) {
+        if !signature_eq(&signature, expected_signature) {
             if self.skip_verification {
                 debug!(?signature, expected=?expected_signature, "signature mismatch (NoVerify mode — accepted)");
             } else {
@@ -840,7 +840,7 @@ impl SignatureContext<'_> {
         let signature = sig_v2::calculate_signature(&secret_key, string_to_sign);
 
         let expected_signature = info.signature;
-        if !signature_eq(&signature, &expected_signature) {
+        if !signature_eq(&signature, expected_signature) {
             if self.skip_verification {
                 debug!(?signature, expected=?expected_signature, "signature mismatch (NoVerify mode — accepted)");
             } else {

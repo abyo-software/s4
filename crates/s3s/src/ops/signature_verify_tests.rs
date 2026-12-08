@@ -10,7 +10,7 @@
 //!   are rejected before the S3 implementation is called;
 //! * the signed-header coverage rules hold (unsigned `x-amz-*` headers,
 //!   unsigned `host`, signed-but-missing headers are rejected) — the
-//!   CVE-2026-54330 class of defect, e.g. a presigned `PUT` replayed with an
+//!   signed-header coverage defect class, e.g. a presigned `PUT` replayed with an
 //!   extra `x-amz-copy-source` header.
 //!
 //! Valid signatures are produced with s3s' own `sig_v4` / `sig_v2` helpers,
