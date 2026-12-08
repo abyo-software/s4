@@ -4,6 +4,7 @@ pub mod access_log;
 pub mod acme;
 pub mod audit_log;
 pub mod blob;
+pub mod client_auth;
 pub mod cors;
 pub mod dict;
 pub mod estimate;

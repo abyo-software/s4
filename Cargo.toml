@@ -10,18 +10,18 @@ members = [
     "crates/s3s-aws",
 ]
 # v1.4.1: s3s 0.13.0 is vendored under crates/s3s/ + crates/s3s-aws/ as a
-# fork (0.13.0-s4.1) so we can add a NoVerify signature-verification mode.
-# Upstream s3s::auth::SimpleAuth verifies every SigV4 signature against a
-# single registered AKID/secret pair, which makes the gateway reject any
-# external client whose access key doesn't match the gateway's IMDS-derived
-# backend credentials. The vendored fork exposes
-# `S3ServiceBuilder::set_skip_signature_verification` and a fresh
-# `AcceptAnyAuth` provider that S4 uses by default; the binary remains a
-# trusted-network gateway (the same posture every other S3-compat gateway
-# ships in by default).
+# fork. 0.13.0-s4.1 added a NoVerify signature-verification mode
+# (`S3ServiceBuilder::set_skip_signature_verification` + `AcceptAnyAuth`),
+# which s4-server 1.4.1 – 1.5.2 enabled unconditionally — a security bug:
+# any caller could use the gateway with the backend credentials' reach.
+# 1.5.3 (vendored s3s 0.13.0-s4.2) verifies client signatures by default
+# against operator-configured client credentials (`--credentials` /
+# `S4_ACCESS_KEY_ID`), keeps NoVerify only behind the explicit
+# `--insecure-skip-signature-verification` opt-in, and adds signed-header
+# coverage, algorithm and x-amz-date replay-window checks to the verifier.
 
 [workspace.package]
-version = "1.5.2"
+version = "1.5.3"
 edition = "2024"
 rust-version = "1.92"
 license = "Apache-2.0"

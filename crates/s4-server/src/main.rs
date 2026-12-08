@@ -17,8 +17,8 @@ use clap::{Args, Parser, Subcommand, ValueEnum};
 use hyper_util::rt::{TokioExecutor, TokioIo};
 use hyper_util::server::conn::auto::Builder as ConnBuilder;
 use s3s::S3;
-// SimpleAuth retired in v1.4.1: see the wiring in `run_server` for the
-// NoVerify-mode rationale.
+// Client authentication (SimpleAuth by default, NoVerify only on explicit
+// opt-in) is wired via `s4_server::client_auth` in `run_server` (1.5.3).
 use s3s::host::SingleDomain;
 use s3s::service::S3ServiceBuilder;
 use s4_codec::cpu_zstd::CpuZstd;
@@ -276,6 +276,28 @@ struct Opt {
     /// `s4_rate_limit_throttled_total{principal,bucket}`.
     #[clap(long)]
     rate_limit: Option<std::path::PathBuf>,
+
+    /// Client credentials the gateway verifies SigV2 / SigV4 signatures
+    /// against (1.5.3 security fix). JSON array:
+    /// `[{"access_key_id": "...", "secret_access_key": "..."}, ...]`.
+    /// A single pair can instead be given via the `S4_ACCESS_KEY_ID` +
+    /// `S4_SECRET_ACCESS_KEY` environment variables (both sources are
+    /// merged). These are the keys S3 clients sign with; they are
+    /// separate from the backend credentials the gateway itself uses.
+    /// Server mode refuses to start when no client credentials are
+    /// configured, unless `--insecure-skip-signature-verification` is set.
+    #[clap(long, value_name = "FILE")]
+    credentials: Option<std::path::PathBuf>,
+
+    /// INSECURE. Accept any SigV2 / SigV4 signature without verifying it
+    /// (the behaviour of 1.4.1 – 1.5.2). Every client that can reach the
+    /// port can then read, overwrite and delete everything the backend
+    /// credentials reach, under any access key it names. Only for
+    /// deployments where a component in front of S4 authenticates every
+    /// request. Logged at ERROR on every start. Cannot be combined with
+    /// `--credentials` / `S4_ACCESS_KEY_ID`.
+    #[clap(long, default_value_t = false)]
+    insecure_skip_signature_verification: bool,
 
     /// Optional server-side encryption key for SSE-S4 (AES-256-GCM).
     /// Path to a 32-byte key file (raw bytes, 64-char hex, or 44-char
@@ -1897,6 +1919,31 @@ async fn main() -> Result<(), Box<dyn Error + Send + Sync + 'static>> {
         &opt.service_name,
     )?;
 
+    // 1.5.3 security fix: decide how clients are authenticated before any
+    // other boot work. Fails closed when no client credentials are
+    // configured and the insecure opt-out was not given explicitly.
+    let client_auth = s4_server::client_auth::resolve(
+        &s4_server::client_auth::ClientAuthInputs {
+            credentials_file: opt.credentials.as_deref(),
+            insecure_skip_signature_verification: opt.insecure_skip_signature_verification,
+            ..Default::default()
+        }
+        .with_process_env(),
+    )?;
+    match &client_auth {
+        s4_server::client_auth::ClientAuthMode::Verify(creds) => {
+            info!(
+                client_access_keys = creds.len(),
+                "S4 client authentication: SigV2/SigV4 signatures are verified"
+            );
+        }
+        s4_server::client_auth::ClientAuthMode::InsecureSkipVerification => {
+            let banner = s4_server::client_auth::insecure_banner(&opt.host);
+            eprintln!("{banner}");
+            tracing::error!("{banner}");
+        }
+    }
+
     // v1.3: AWS Marketplace paid-container entitlement check + hourly
     // metering start (`RegisterUsage`). Deliberately the FIRST boot step
     // after tracing: a non-entitled customer must be refused before any
@@ -3182,6 +3229,7 @@ async fn main() -> Result<(), Box<dyn Error + Send + Sync + 'static>> {
         cors_manager,
         sigv4a_gate,
         shutdown_notify,
+        &client_auth,
     )
     .await;
 
@@ -4939,6 +4987,7 @@ where
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn run_server<S>(
     s4: S,
     sdk_conf: &aws_config::SdkConfig,
@@ -4953,32 +5002,24 @@ async fn run_server<S>(
     // detached tasks at once so they can drain + exit cleanly instead
     // of being torn down with the runtime.
     shutdown_notify: Arc<tokio::sync::Notify>,
+    client_auth: &s4_server::client_auth::ClientAuthMode,
 ) -> Result<(), Box<dyn Error + Send + Sync + 'static>>
 where
     S: S3 + Send + Sync + 'static,
 {
     let service = {
-        // v1.4.1 fix (Marketplace E2E Bug 1): the upstream s3s SimpleAuth
-        // path verifies every SigV4 signature against a single registered
-        // AKID/secret pair. On EC2 instance-profile / IRSA deployments
-        // the registered creds rotate hourly via STS, so any external
-        // client whose access key isn't bit-for-bit the gateway's
-        // current STS AKID gets `NotSignedUp` 403. The v0.13.0-s4.1
-        // vendored fork (crates/s3s/) exposes a NoVerify mode and an
-        // `AcceptAnyAuth` provider; we wire both so the gateway accepts
-        // ANY SigV4-signed request (header parsing + streaming body
-        // decoding still happen, only the final HMAC compare is
-        // skipped), then re-signs to the real backend with its own
-        // SDK credentials. This is the trusted-network gateway posture
-        // every other S3-compat gateway (MinIO, Ceph, fake-s3) ships
-        // by default; the gateway lives behind a VPC SG.
-        // The previous `SdkConfig::credentials_provider()` lookup is no
-        // longer needed for auth wiring (the backend SDK still uses the
-        // same provider for its own outbound calls).
+        // 1.5.3 security fix. 1.4.1 – 1.5.2 installed `AcceptAnyAuth` +
+        // `set_skip_signature_verification(true)` here unconditionally, so
+        // any caller reaching the listener could act with the backend
+        // credentials' full reach. Signatures are now verified against the
+        // operator-configured *client* credentials (`--credentials` /
+        // `S4_ACCESS_KEY_ID`), which are independent of the backend's
+        // rotating IRSA / instance-role keys (the v1.4.1 Marketplace
+        // problem). NoVerify is reachable only through the explicit
+        // `--insecure-skip-signature-verification` opt-in.
         let _ = sdk_conf.credentials_provider();
         let mut b = S3ServiceBuilder::new(s4);
-        b.set_auth(s3s::auth::AcceptAnyAuth::new());
-        b.set_skip_signature_verification(true);
+        s4_server::client_auth::apply(&mut b, client_auth);
         if let Some(domain) = &opt.domain {
             b.set_host(SingleDomain::new(domain)?);
         }
