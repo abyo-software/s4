@@ -249,8 +249,8 @@ S4 は、私たちが Rust で構築する AWS ネイティブのコスト最適
 ## ライセンス
 
 Apache-2.0 ([LICENSE](LICENSE) / [NOTICE](NOTICE))。オプションの `nvcomp-gpu`
-機能は、ビルド時にプロプライエタリな NVIDIA nvCOMP SDK を取得します (ソースからビルドする場合は
-NVIDIA の条件のもとで各自で用意してください。GPU コンテナイメージは `libnvcomp` を NVIDIA の
+機能は、プロプライエタリな NVIDIA nvCOMP SDK をリンクします (ソースからビルドする場合は
+NVIDIA の条件のもとで入手・展開したものを `NVCOMP_HOME` で指定してください。GPU コンテナイメージは `libnvcomp` を NVIDIA の
 ライセンス・NOTICE とともに同梱しています。[NOTICE](NOTICE) を参照)。Rust 依存のライセンス一覧 (nvCOMP、CUDA ベースイメージ、
 OS パッケージは NOTICE に記載):
 [docs/THIRD_PARTY_LICENSES.html](docs/THIRD_PARTY_LICENSES.html)。
