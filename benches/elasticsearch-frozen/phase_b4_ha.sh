@@ -28,6 +28,11 @@ ME_HOST="${HOST_GATEWAY:-host.docker.internal}"
 
 echo "B4: starting 2 stateless S4 zstd-3 instances on :$P1 :$P2, nginx LB :$LB_PORT"
 export AWS_ACCESS_KEY_ID=minioadmin AWS_SECRET_ACCESS_KEY=minioadmin AWS_REGION=us-east-1
+# Client credentials: S4 1.5.3+ refuses to start without them and verifies
+# every signature. ES (through the LB) and the failover script sign with the
+# local dummy MinIO pair, so the gateways accept that same pair by default.
+export S4_ACCESS_KEY_ID="${S4_ACCESS_KEY_ID:-minioadmin}"
+export S4_SECRET_ACCESS_KEY="${S4_SECRET_ACCESS_KEY:-minioadmin}"
 for p in "$P1" "$P2"; do
   if ! ss -ltn 2>/dev/null | grep -q ":$p "; then
     nohup "$S4_BIN" --endpoint-url="$MINIO_URL" --host=0.0.0.0 --port="$p" \

@@ -35,6 +35,10 @@ done
 ## 2. S4 gateways (one per zstd level)
 
 ```bash
+# S4 1.5.3+ refuses to start without client credentials and verifies every
+# signature. The harness clients sign with the local dummy MinIO pair, so the
+# gateways accept that same pair.
+export S4_ACCESS_KEY_ID=minioadmin S4_SECRET_ACCESS_KEY=minioadmin
 S4=../../target/release/s4
 for pair in 8011:3 8012:9 8013:19; do
   port=${pair%:*}; lvl=${pair#*:}

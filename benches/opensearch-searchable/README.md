@@ -30,6 +30,10 @@ Without it, OpenSearch's `repository-s3` (AWS SDK v2) rejects every blob with
 `Data read has a different checksum than expected` (it validates uploads
 against `MD5(original)`; S4 otherwise returns the compressed-bytes ETag).
 ```bash
+# S4 1.5.3+ refuses to start without client credentials and verifies every
+# signature. The harness clients sign with the local dummy MinIO pair, so the
+# gateways accept that same pair.
+export S4_ACCESS_KEY_ID=minioadmin S4_SECRET_ACCESS_KEY=minioadmin
 S4=../../target/release/s4
 $S4 --endpoint-url=http://localhost:9000 --host=127.0.0.1 --port=8011 \
     --codec=cpu-zstd --dispatcher=always --zstd-level=3 --logical-etag &
