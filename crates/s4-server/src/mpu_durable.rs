@@ -87,7 +87,7 @@ fn hex_decode(s: &str) -> Option<String> {
         return None;
     }
     let mut bytes = Vec::with_capacity(s.len() / 2);
-    for pair in s.as_bytes().chunks_exact(2) {
+    for pair in s.as_bytes().as_chunks::<2>().0 {
         let hi = char::from(pair[0]).to_digit(16)?;
         let lo = char::from(pair[1]).to_digit(16)?;
         // Reject uppercase so encode→decode→encode is the identity
