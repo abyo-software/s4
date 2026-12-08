@@ -33,3 +33,10 @@ targets = [
     "aarch64-unknown-linux-gnu",
     "wasm32-unknown-unknown",
 ]
+
+# Disclose what is linked into the shipped artifacts (the `s4` binary in the
+# container images, the s4-codec-py wheels, the s4-codec-wasm package):
+# dev-dependencies (test/bench harnesses such as testcontainers) are not
+# distributed. Build dependencies stay included (conservative: some of them
+# vendor code or data into the build).
+ignore-dev-dependencies = true

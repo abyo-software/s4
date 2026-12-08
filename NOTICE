@@ -59,7 +59,10 @@ Each component remains under its own license:
    - Under the licenses accepted in about.toml (MIT, Apache-2.0, BSD, ISC,
      Zlib, MPL-2.0, CDLA-Permissive-2.0 and others)
    - Full texts: docs/THIRD_PARTY_LICENSES.html (shipped in the container
-     images at /usr/share/doc/s4/THIRD_PARTY_LICENSES.html)
+     images at /usr/share/doc/s4/THIRD_PARTY_LICENSES.html), including the
+     crates' own NOTICE/COPYRIGHT files and the licenses of native code
+     bundled in crates (e.g. zstd, AWS-LC with its OpenSSL/SSLeay notices,
+     ring's BoringSSL-derived code)
 
 ================================================================================
 Trademark notice
