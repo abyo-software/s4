@@ -26,6 +26,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `p256` 0.14 / `ecdsa` 0.17 for SigV4a verification; `parquet` / `arrow`
   60.2 for `parquet-recompact`; AWS SDK crates updated (`aws-sigv4` 1.6,
   `aws-sdk-s3` 1.163).
+- The AWS SDK update brings the SDK's newer retry behaviour to backend
+  requests: the delay before retrying a non-throttling error drops from
+  about 1 s to about 50 ms and the retry-quota costs change (still at most
+  three attempts). A backend that returns bursts of 5xx is retried sooner
+  and can exhaust the retry quota earlier.
+- `s4 parquet-recompact` output written by `parquet` 60 no longer carries
+  statistics in data-page headers (the page index still does) and
+  truncates long string/binary statistics to 64 bytes. Values and row
+  groups are unchanged; readers that ignore the page index prune fewer
+  pages.
 
 ## [1.5.3] - 2026-12-08
 
