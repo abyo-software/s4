@@ -290,8 +290,8 @@ def main():
         " the list above: other license files at a crate&apos;s root, licenses of"
         " code bundled inside crates, and the actual license text of crates for"
         " which the list above shows a generic template (for example with"
-        " &lt;year&gt; placeholders). Texts of alternative licenses that are not"
-        " elected (for example the GPL-2.0 option of zstd, used here under"
+        " &lt;year&gt; placeholders). Alternative license texts that were reviewed"
+        " as not elected (the GPL-2.0 option of zstd, used here under"
         " BSD-3-Clause) are not reproduced.</p>",
         '        <ul class="licenses-list">',
     ]
