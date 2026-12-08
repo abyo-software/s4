@@ -251,8 +251,8 @@ Found a vulnerability? Please **do not open a public issue** — follow
 ## License
 
 Apache-2.0 ([LICENSE](LICENSE) / [NOTICE](NOTICE)). The optional `nvcomp-gpu`
-feature pulls the proprietary NVIDIA nvCOMP SDK at build time (BYO under NVIDIA's
-terms for source builds; the GPU container image bundles `libnvcomp` with
+feature links the proprietary NVIDIA nvCOMP SDK (source builds need a pre-extracted
+`NVCOMP_HOME`, obtained under NVIDIA's terms; the GPU container image bundles `libnvcomp` with
 NVIDIA's license and notices, see [NOTICE](NOTICE)). Rust dependency license report (NOTICE covers
 nvCOMP, the CUDA base image and OS packages):
 [docs/THIRD_PARTY_LICENSES.html](docs/THIRD_PARTY_LICENSES.html).

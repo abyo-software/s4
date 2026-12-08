@@ -3352,7 +3352,7 @@ resolved**. Tracker #111 closed.
   accepted).
 - **#104 Third-party license disclosure** — new `about.toml` config
   for cargo-about + auto-generated `docs/THIRD_PARTY_LICENSES.html`
-  (617 KB, ~350 transitive crates, permissive, plus weak-copyleft MPL-2.0 — Apache-2.0 / MIT /
+  (617 KB, ~350 transitive crates, permissive; the accepted list in about.toml — Apache-2.0 / MIT /
   BSD-{2,3}-Clause / ISC / Zlib / Unicode / 0BSD / MPL-2.0 /
   OpenSSL / CDLA-Permissive-2.0). Linked from the License section of
   README. License section also got nvCOMP redistribution clarification

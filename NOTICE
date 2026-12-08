@@ -47,6 +47,9 @@ Each component remains under its own license:
      corresponding source is published by the distribution
      (https://snapshot.debian.org/, https://launchpad.net/ubuntu) and can be
      fetched for those versions with `apt-get source <pkg>=<version>`.
+     For the GPU image's CUDA base layers, NVIDIA publishes the sources of
+     open-source components per CUDA release in its CUDA open-source archive
+     (https://developer.download.nvidia.com/compute/cuda/opensource/).
    - The GPU image is built on NVIDIA's CUDA runtime base image
      (nvidia/cuda:*-runtime-ubuntu22.04); that base image's NVIDIA Deep
      Learning Container License (/NGC-DL-CONTAINER-LICENSE in the image) and
