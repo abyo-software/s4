@@ -15,7 +15,7 @@ client credentials are configured (see *Upgrading* below).
 
 ### Security
 
-- **SigV2 / SigV4 signatures are verified again (GHSA pending, CVE
+- **SigV2 / SigV4 signatures are verified again (GHSA-wqj5-2f9g-wm79, CVE
   requested).** 1.4.1 – 1.5.2 installed `AcceptAnyAuth` together with
   `set_skip_signature_verification(true)` in `run_server()`
   unconditionally, so the listener accepted any access key with any
