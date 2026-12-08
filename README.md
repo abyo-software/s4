@@ -142,11 +142,15 @@ yes '2026-06-18T00:00:00Z INFO tenant=demo path=/api/v1/items status=200 bytes=1
   | head -n 2000000 > big.log    # ~150 MiB of log-like text, compresses heavily
 
 # Use any S3 client. Below uses aws-cli; replace endpoint with anything.
+# Sign with the client key pair from docker-compose.yml (S4 verifies every
+# signature; override S4_ACCESS_KEY_ID / S4_SECRET_ACCESS_KEY there).
+export AWS_ACCESS_KEY_ID=s4-local-demo AWS_SECRET_ACCESS_KEY=s4-local-demo-secret
 aws --endpoint-url http://localhost:8014 s3 mb s3://demo
 aws --endpoint-url http://localhost:8014 s3 cp big.log s3://demo/big.log
 aws --endpoint-url http://localhost:8014 s3 cp s3://demo/big.log ./big.log.roundtrip
 
 # Inspect the compressed object directly on MinIO (different endpoint, bypasses S4).
+AWS_ACCESS_KEY_ID=minioadmin AWS_SECRET_ACCESS_KEY=minioadmin \
 aws --endpoint-url http://localhost:9000 s3 cp s3://demo/big.log ./big.log.compressed
 ls -la big.log big.log.compressed big.log.roundtrip
 # Expected: big.log == big.log.roundtrip (lossless), big.log.compressed is much smaller.

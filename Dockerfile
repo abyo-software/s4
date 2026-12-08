@@ -2,9 +2,12 @@
 #
 # Build:
 #   docker build -t s4:cpu .
-# Run:
-#   docker run --rm -p 8014:8014 s4:cpu \
-#     --endpoint-url https://s3.us-east-1.amazonaws.com --host 0.0.0.0
+# Run (S4_ACCESS_KEY_ID / S4_SECRET_ACCESS_KEY are the client key pair S3
+# clients sign with; S4 verifies every signature and will not start without
+# client credentials — see SECURITY.md):
+#   docker run --rm -p 8014:8014 \
+#     -e S4_ACCESS_KEY_ID=... -e S4_SECRET_ACCESS_KEY=... \
+#     s4:cpu --endpoint-url https://s3.us-east-1.amazonaws.com --host 0.0.0.0
 #
 # For GPU build see Dockerfile.gpu.
 

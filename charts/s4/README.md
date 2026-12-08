@@ -13,9 +13,17 @@ stateless `Deployment` + `Service` on any Kubernetes 1.24+ cluster.
 ## TL;DR
 
 ```bash
+# Client key pair your S3 clients will sign with (S4 >= 1.5.3 verifies every
+# SigV2/SigV4 signature and refuses to start without one). Separate from the
+# backend credentials.
+kubectl create secret generic s4-client-auth \
+  --from-literal=accessKeyId=s4client \
+  --from-literal=secretAccessKey="$(openssl rand -base64 30)"
+
 helm install s4 ./charts/s4 \
   --set backend.endpointUrl=https://s3.us-east-1.amazonaws.com \
-  --set backend.region=us-east-1
+  --set backend.region=us-east-1 \
+  --set auth.existingSecret=s4-client-auth
 ```
 
 That brings up 2 replicas of the gateway listening on port 8014 inside the
@@ -23,6 +31,8 @@ cluster (ClusterIP). To reach it from your laptop:
 
 ```bash
 kubectl port-forward svc/s4 8014:8014
+export AWS_ACCESS_KEY_ID=s4client
+export AWS_SECRET_ACCESS_KEY="$(kubectl get secret s4-client-auth -o jsonpath='{.data.secretAccessKey}' | base64 -d)"
 aws --endpoint-url http://localhost:8014 s3 mb s3://demo
 aws --endpoint-url http://localhost:8014 s3 cp some.log s3://demo/some.log
 ```
@@ -224,6 +234,9 @@ checksum annotations roll the deployment when the policy text changes.
 | `gpu.count` | `1` | GPUs per pod. |
 | `tls.enabled` | `false` | Terminate HTTPS on the listener. |
 | `tls.existingSecret` | `""` | Use an existing `kubernetes.io/tls` secret (cert-manager friendly). |
+| `auth.existingSecret` | `""` (**REQUIRED** unless `auth.insecureSkipSignatureVerification`) | Secret with the client key pair S4 verifies SigV2/SigV4 signatures against (exported to the pod as `S4_ACCESS_KEY_ID` / `S4_SECRET_ACCESS_KEY`). S4 >= 1.5.3 will not start without client credentials. |
+| `auth.accessKeyIdKey` / `auth.secretAccessKeyKey` | `accessKeyId` / `secretAccessKey` | Key names inside `auth.existingSecret`. |
+| `auth.insecureSkipSignatureVerification` | `false` | **Insecure.** Accept any signature (the 1.4.1 – 1.5.2 behaviour): everyone who can reach the Service gets the backend credentials' full access. Only when something in front of S4 authenticates every request. |
 | `policy.json` | `""` | Inline AWS-style bucket-policy JSON. |
 | `service.type` | `ClusterIP` | Service type. |
 | `service.port` | `8014` | Service / container port. |

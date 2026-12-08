@@ -123,6 +123,11 @@ runs:
       env:
         AWS_ACCESS_KEY_ID: ${{ inputs.backend-access-key }}
         AWS_SECRET_ACCESS_KEY: ${{ inputs.backend-secret-key }}
+        # s4 >= 1.5.3 verifies client signatures. The round-trip steps
+        # sign with the backend key pair, so register it as the client
+        # credential as well.
+        S4_ACCESS_KEY_ID: ${{ inputs.backend-access-key }}
+        S4_SECRET_ACCESS_KEY: ${{ inputs.backend-secret-key }}
         AWS_REGION: ${{ inputs.backend-region }}
         S4_BINARY: ${{ inputs.s4-binary }}
         BACKEND_ENDPOINT: ${{ inputs.backend-endpoint }}

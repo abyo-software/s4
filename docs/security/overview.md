@@ -3,9 +3,14 @@
 S4 is a TLS-terminating S3-compatible proxy. The boundaries you should
 think about:
 
-- **Authentication scope**: S4 verifies SigV4 / SigV4a on incoming
-  requests using credentials operators configure (`--credentials FILE`
-  or `--sigv4a-credentials DIR`). The S4 server then turns around and
+- **Authentication scope**: S4 verifies SigV2 / SigV4 (header and
+  presigned) and SigV4a on incoming requests using client credentials
+  operators configure (`--credentials FILE` / `S4_ACCESS_KEY_ID` +
+  `S4_SECRET_ACCESS_KEY`, and `--sigv4a-credentials DIR`). Since 1.5.3
+  the server refuses to start without client credentials unless
+  `--insecure-skip-signature-verification` is given explicitly;
+  **1.4.1 – 1.5.2 did not verify SigV2 / SigV4 signatures at all** (see
+  [SECURITY.md](../../SECURITY.md)). The S4 server then turns around and
   speaks to the backend bucket using **its own** AWS credentials
   (`AWS_ACCESS_KEY_ID` etc. from the standard SDK chain). Client
   identity is **not** delegated to the backend; the backend sees S4 as

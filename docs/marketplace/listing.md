@@ -149,7 +149,10 @@ Per-release update (each new s4 vX.Y.Z):
    (`/aws/service/deeplearning/ami/x86_64/base-oss-nvidia-driver-gpu-amazon-linux-2023/latest/ami-id`),
    `docker pull ghcr.io/abyo-software/s4:<X.Y.Z>-gpu`, install the
    systemd unit + `/etc/s4/s4.env` (uses `S4_BACKEND_ENDPOINT`,
-   `AWS_REGION`, `S4_HOST=0.0.0.0`, `S4_PORT=8014`,
+   `AWS_REGION`, `S4_HOST=0.0.0.0`, `S4_PORT=8014`, and — since 1.5.3 —
+   the client key pair `S4_ACCESS_KEY_ID` / `S4_SECRET_ACCESS_KEY`, which
+   must be generated per instance at first boot (never baked into the
+   AMI) and shown to the operator in `README-S4.txt`;
    `S4_CODEC=nvcomp-zstd`, `S4_DISPATCHER=sampling`,
    `S4_LOG_FORMAT=json`), install the operator README at
    `/home/ec2-user/README-S4.txt`, harden (drop authorized_keys,

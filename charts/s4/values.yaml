@@ -175,6 +175,25 @@ tls:
   certKey: tls.crt
   keyKey: tls.key
 
+# -- Client authentication (s4 1.5.3+). The gateway verifies SigV2 / SigV4
+# signatures against the client key pair stored in this Secret and will not
+# start without one. These are the keys your S3 clients sign with; they are
+# separate from the backend credentials (IRSA / instance role / env).
+#   kubectl create secret generic s4-client-auth \
+#     --from-literal=accessKeyId=AKIA... --from-literal=secretAccessKey=...
+# For more than one client key, mount a `--credentials` JSON file via
+# extraVolumes / extraVolumeMounts / extraArgs instead.
+auth:
+  # -- Name of an existing Secret holding the client key pair.
+  existingSecret: ""
+  accessKeyIdKey: accessKeyId
+  secretAccessKeyKey: secretAccessKey
+  # -- INSECURE: accept any signature (the s4 1.4.1 – 1.5.2 behaviour). Every
+  # client that can reach the Service can then read, overwrite and delete
+  # everything the backend credentials reach. Only for deployments where a
+  # component in front of S4 authenticates every request.
+  insecureSkipSignatureVerification: false
+
 policy:
   # -- AWS-style bucket-policy JSON, multi-line string. When non-empty the
   # chart renders a ConfigMap and passes --policy /etc/s4/policy.json.

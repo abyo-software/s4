@@ -5,8 +5,8 @@
 #
 # Build:
 #   docker build -t s4:gpu -f Dockerfile.gpu .
-# Run:
-#   docker run --gpus all --rm -p 8014:8014 s4:gpu \
+# Run (client key pair required since 1.5.3 — see Dockerfile / SECURITY.md):
+#   docker run --gpus all --rm -p 8014:8014 #     -e S4_ACCESS_KEY_ID=... -e S4_SECRET_ACCESS_KEY=... s4:gpu \
 #     --endpoint-url https://s3.us-east-1.amazonaws.com --host 0.0.0.0 \
 #     --codec nvcomp-zstd --dispatcher sampling
 #

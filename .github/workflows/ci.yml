@@ -332,6 +332,10 @@ jobs:
         env:
           AWS_ACCESS_KEY_ID: minioadmin
           AWS_SECRET_ACCESS_KEY: minioadmin
+          # s4 >= 1.5.3 verifies client signatures; aws-cli below signs
+          # with the same pair, so register it as the client credential.
+          S4_ACCESS_KEY_ID: minioadmin
+          S4_SECRET_ACCESS_KEY: minioadmin
           # v0.11 #A7 cross-agent audit: set both `AWS_REGION` and
           # `AWS_DEFAULT_REGION` — SDK v2 prefers `AWS_REGION` while
           # CLI v2 reads either; defensive for variations across the

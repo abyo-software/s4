@@ -42,6 +42,12 @@ services:
       AWS_SECRET_ACCESS_KEY: minioadmin
       AWS_REGION: us-east-1
       RUST_LOG: info
+      # Client credentials (s4 1.5.3+): the key pair S3 clients sign with
+      # when talking to S4. S4 verifies every signature against it and
+      # will not start without one. Local-demo defaults — override them
+      # (e.g. in a .env file) before exposing the port beyond localhost.
+      S4_ACCESS_KEY_ID: ${S4_ACCESS_KEY_ID:-s4-local-demo}
+      S4_SECRET_ACCESS_KEY: ${S4_SECRET_ACCESS_KEY:-s4-local-demo-secret}
     command:
       - --endpoint-url=http://minio:9000
       - --host=0.0.0.0

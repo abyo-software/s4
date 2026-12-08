@@ -111,6 +111,10 @@ examples, the supported-codec matrix and the write constraints.
 cargo build --release --workspace                       # CPU-only
 NVCOMP_HOME=/path/to/nvcomp cargo build --release --workspace --features s4-server/nvcomp-gpu
 
+# Client key pair S3 clients sign with (required since 1.5.3; see
+# docs/configuration.md#client-authentication). Backend credentials come
+# from the normal AWS chain and are separate.
+export S4_ACCESS_KEY_ID=s4client S4_SECRET_ACCESS_KEY='<long random secret>'
 target/release/s4 --endpoint-url https://s3.us-east-1.amazonaws.com \
     --host 0.0.0.0 --port 8014 --codec cpu-zstd --log-format json
 ```

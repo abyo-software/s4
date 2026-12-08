@@ -1,6 +1,7 @@
 # S4 threat model
 
-**Last reviewed:** v0.8.22 (2026-06-07)
+**Last reviewed:** v1.5.3 (client signature verification; see
+[SECURITY.md § Security advisories](../../SECURITY.md#security-advisories))
 **Stamp policy:** bumped on every cut so the threat model + runbook
 review stamps stay aligned; companion doc is
 [`docs/ops/runbook.md`](../ops/runbook.md).
@@ -61,7 +62,9 @@ service / Elevation of privilege) for each attack surface.
 
 | STRIDE | Threat | Mitigation |
 |---|---|---|
-| Spoofing | Attacker forges a SigV4 / SigV4a signature for another principal | SigV4 verified by `s3s` framework; SigV4a verified by `crate::sigv4a` against an operator-supplied credential store. Per v0.8.16 #148/#150 the canonical request is byte-level RFC 3986 encoded (no `decode_utf8_lossy` mangling); per v0.8.15 #126 / v0.8.16 #148 the string-to-sign matches the AWS canonical recipe. `x-amz-content-sha256` is **required** to be present AND in `SignedHeaders=` (v0.8.16 #148); `host` is required in `SignedHeaders=` (v0.8.15 #133). |
+| Spoofing | Attacker forges a SigV2 / SigV4 / SigV4a signature, or names an access key they do not hold | **1.5.3:** SigV2 / SigV4 (header + presigned) verified by the vendored `s3s` (`SimpleAuth`) against the operator-configured client credentials (`--credentials` / `S4_ACCESS_KEY_ID`); unknown key → 403 `NotSignedUp`, bad signature → 403 `SignatureDoesNotMatch`; the server refuses to start without client credentials. **1.4.1 – 1.5.2 did not verify SigV2 / SigV4 at all** (`AcceptAnyAuth` + NoVerify were installed unconditionally) — any caller reaching the listener had the backend credentials' full reach. The NoVerify mode survives only behind the explicit `--insecure-skip-signature-verification` flag (ERROR banner at boot). SigV4a verified by `crate::sigv4a` against an operator-supplied credential store. Per v0.8.16 #148/#150 the canonical request is byte-level RFC 3986 encoded (no `decode_utf8_lossy` mangling); per v0.8.15 #126 / v0.8.16 #148 the string-to-sign matches the AWS canonical recipe. For SigV4a, `x-amz-content-sha256` is **required** to be present AND in `SignedHeaders=` (v0.8.16 #148) and `host` is required in `SignedHeaders=` (v0.8.15 #133); SigV4 gets the equivalent coverage rules in 1.5.3 (next row). |
+| Tampering | Attacker adds or changes a header the client did not list in `SignedHeaders` (e.g. replays a presigned `PUT` URL with `x-amz-copy-source` to turn it into a `CopyObject`; the signed-header coverage defect class) | 1.5.3 / vendored s3s 0.13.0-s4.2: `host` must be signed, every header named in `SignedHeaders` must be present, and every `x-amz-*` request header must be signed (presigned URLs may carry an unsigned `x-amz-content-sha256`). Enforced for header auth and presigned URLs, also in NoVerify mode. |
+| Spoofing | Attacker replays a captured header-signed request | 1.5.3: `x-amz-date` must be within ±15 min of server time (`RequestTimeTooSkewed`, `S3Config::request_max_skew_time_secs`). Presigned URLs are bounded by `X-Amz-Expires`. Within the window, use TLS so requests cannot be captured. |
 | Spoofing | Attacker spoofs `X-Forwarded-For` to satisfy a policy `IpAddress` condition | v0.8.11 CRIT-4 (`--trust-x-forwarded-for` opt-in). Default ignores the header; operators behind a trusted reverse proxy opt in explicitly. |
 | Spoofing | SigV4a Authorization header with duplicate `Credential=` / `SignedHeaders=` / `Signature=` (auth-confusion) | v0.8.12 #123 rejects duplicates. |
 | Tampering | Client mutates request body after signing | `x-amz-content-sha256` SHA-256 of body, signed → body integrity covered. |
@@ -72,7 +75,7 @@ service / Elevation of privilege) for each attack surface.
 | Info disclosure | SigV4a request without `x-amz-content-sha256` falls back to `UNSIGNED-PAYLOAD` and bypasses body integrity | v0.8.16 #148 requires the header. |
 | DoS | Forged manifest claims huge `original_size`, drives memory alloc | v0.8.6 #89: bootstrap-capped `Vec::with_capacity` + `Decoder::take` cap. v0.8.16 #136 adds aggregate output cap across multipart frames. |
 | DoS | Forged sidecar `n = huge` value drives allocation | v0.8.12 #124: `BOOTSTRAP_ENTRIES = 4096` cap on initial alloc. v0.8.15 #131 adds `MAX_FRAMES = 16M` + `MAX_ETAG_BYTES = 4 KiB` ceilings rejected before the `as usize` cast. |
-| DoS | Attacker generates unique fake `AKIA*` access-key-ids to balloon rate-limit DashMap | v0.8.12 #121 caps at 16384 active limiters with per-rule shared overflow. |
+| DoS | Attacker generates unique fake `AKIA*` access-key-ids to balloon rate-limit DashMap | v0.8.12 #121 caps at 16384 active limiters with per-rule shared overflow. Since 1.5.3 only verified access keys reach the limiter (unknown keys are rejected first); under `--insecure-skip-signature-verification` the key id is caller-chosen, so per-principal limits and `--policy` principals are not a security boundary in that mode. |
 | DoS | Slowloris / connection exhaustion | v0.8.5 #84 — `--max-concurrent-connections` semaphore + `--read-timeout-seconds` + HTTP/2 stream cap. |
 | Elevation | Bucket policy with `NotAction` / `NotResource` / `NotPrincipal` silently widens permissions | v0.8.11 CRIT-5 — `#[serde(deny_unknown_fields)]` fails policy parse closed. |
 | Elevation | `x-amz-bypass-governance-retention` header lets unprivileged caller break Governance lock | v0.8.12 #117 — requires `s3:BypassGovernanceRetention` IAM Allow; flag silently downgraded to false otherwise. |

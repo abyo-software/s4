@@ -589,6 +589,10 @@ jobs:
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets[matrix.access_key_secret] }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets[matrix.secret_key_secret] }}
+          # s4 >= 1.5.3 verifies client signatures; the aws CLI below signs with
+          # the same key pair, so register it as the client credential too.
+          S4_ACCESS_KEY_ID: ${{ secrets[matrix.access_key_secret] }}
+          S4_SECRET_ACCESS_KEY: ${{ secrets[matrix.secret_key_secret] }}
           AWS_REGION: ${{ vars[matrix.region_var] }}
           BACKEND_ENDPOINT: ${{ vars[matrix.endpoint_var] }}
           PROBE_BUCKET: ${{ vars[matrix.bucket_var] }}
@@ -732,6 +736,10 @@ jobs:
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets[matrix.access_key_secret] }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets[matrix.secret_key_secret] }}
+          # s4 >= 1.5.3 verifies client signatures; the aws CLI below signs with
+          # the same key pair, so register it as the client credential too.
+          S4_ACCESS_KEY_ID: ${{ secrets[matrix.access_key_secret] }}
+          S4_SECRET_ACCESS_KEY: ${{ secrets[matrix.secret_key_secret] }}
           AWS_REGION: ${{ vars[matrix.region_var] }}
           BACKEND_ENDPOINT: ${{ vars[matrix.endpoint_var] }}
           PROBE_BUCKET: ${{ vars[matrix.bucket_var] }}

@@ -7,6 +7,70 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.3] - unreleased
+
+**Security release.** Upgrade every 1.4.1 – 1.5.2 deployment. This
+release changes startup behaviour: the gateway now refuses to start until
+client credentials are configured (see *Upgrading* below).
+
+### Security
+
+- **SigV2 / SigV4 signatures are verified again (GHSA pending, CVE
+  requested).** 1.4.1 – 1.5.2 installed `AcceptAnyAuth` together with
+  `set_skip_signature_verification(true)` in `run_server()`
+  unconditionally, so the listener accepted any access key with any
+  signature — header-signed, presigned and POST, SigV2 and SigV4 — and
+  every caller able to reach the port could read, overwrite and delete
+  everything the gateway's backend credentials reach. `--policy` and
+  `--rate-limit` keyed on that unverified access key id. The default
+  bind address is `127.0.0.1`, but the published container image, the
+  Helm chart, the compose files and the Marketplace AMI bind `0.0.0.0`.
+  1.5.3 verifies signatures against operator-configured client
+  credentials (`SimpleAuth`). Reported by Oren Yomtov.
+- **Signed-header coverage** (vendored s3s 0.13.0-s4.2): `SignedHeaders`
+  is client-chosen and only listed headers were canonicalised, so
+  headers added after signing went unnoticed — a presigned `PUT` URL
+  replayed with an added `x-amz-copy-source` became a `CopyObject`. Now
+  `host` must be signed, every signed header must be present, and every
+  `x-amz-*` header in the request must be signed (presigned URLs may
+  carry an unsigned `x-amz-content-sha256`). Reported by Oren Yomtov.
+- Header-signed SigV4 requests must carry an `x-amz-date` within ±15
+  minutes of server time (`RequestTimeTooSkewed`), bounding replay of a
+  captured request. The `Authorization` algorithm must be
+  `AWS4-HMAC-SHA256`. Signature comparisons are constant-time.
+
+### Added
+
+- `--credentials FILE` — JSON list of client key pairs
+  (`[{"access_key_id": "...", "secret_access_key": "..."}]`), and the
+  `S4_ACCESS_KEY_ID` / `S4_SECRET_ACCESS_KEY` environment variables for a
+  single pair. These are the keys S3 clients sign with and are separate
+  from the backend credentials.
+- `--insecure-skip-signature-verification` — explicit opt-in to the old
+  accept-anything behaviour, for deployments where a component in front
+  of S4 authenticates every request. Logged at ERROR with an exposure
+  banner on every start; cannot be combined with client credentials.
+- Helm chart 0.6.0: `auth.existingSecret` (+ `accessKeyIdKey` /
+  `secretAccessKeyKey`) and `auth.insecureSkipSignatureVerification`.
+
+### Upgrading
+
+- Create a client key pair and give it to S4 (`S4_ACCESS_KEY_ID` /
+  `S4_SECRET_ACCESS_KEY`, `--credentials`, or chart
+  `auth.existingSecret`), then configure your S3 clients to sign with it.
+  Without it, 1.5.3 exits at startup with an explanatory error.
+- Clients that were signing with arbitrary or stale keys against 1.4.1 –
+  1.5.2 will now get `403 NotSignedUp` / `SignatureDoesNotMatch`.
+- Clients with clocks more than 15 minutes off will get
+  `403 RequestTimeTooSkewed`.
+- The compose files ship local-demo client keys (`s4-local-demo`);
+  override them before exposing the port.
+
+### Fixed
+
+- The `s4` binary builds on non-unix hosts again (the SIGHUP TLS-reload
+  task is `cfg(unix)`).
+
 ## [1.5.2] - 2026-07-10
 
 Same-day fast-follow: the v1.5.1 EKS live verification (2 GiB

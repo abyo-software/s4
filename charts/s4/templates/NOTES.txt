@@ -6,8 +6,11 @@ The S4 gateway is now reaching:
   replicas         : {{ .Values.replicas }}
   TLS on listener  : {{ if include "s4.tlsActive" . }}enabled{{ else }}disabled (plain HTTP){{ end }}
   bucket policy    : {{ if include "s4.policyActive" . }}enforced{{ else }}none (all requests allowed){{ end }}
+  client auth      : {{ if .Values.auth.insecureSkipSignatureVerification }}DISABLED (--insecure-skip-signature-verification){{ else if .Values.auth.existingSecret }}SigV2/SigV4 verified (secret {{ .Values.auth.existingSecret }}){{ else }}NOT CONFIGURED - set auth.existingSecret (or mount --credentials via extraArgs); the pod will not start without client credentials{{ end }}
 
-1. Port-forward and try a roundtrip with aws-cli:
+1. Port-forward and try a roundtrip with aws-cli, signing with the client
+   key pair from auth.existingSecret (export AWS_ACCESS_KEY_ID /
+   AWS_SECRET_ACCESS_KEY to those values first):
 
    kubectl --namespace {{ .Release.Namespace }} port-forward svc/{{ include "s4.fullname" . }} 8014:{{ .Values.service.port }}
 
