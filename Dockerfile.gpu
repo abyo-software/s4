@@ -58,7 +58,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 COPY --from=nvcomp-fetch /opt/nvcomp/lib/libnvcomp.so* /usr/local/lib/
 COPY --from=builder /usr/src/s4/target/release/s4 /usr/local/bin/s4
-COPY LICENSE NOTICE /usr/share/doc/s4/
+COPY LICENSE NOTICE docs/THIRD_PARTY_LICENSES.html /usr/share/doc/s4/
 RUN ldconfig
 
 RUN useradd -r -u 10001 s4
