@@ -16,7 +16,7 @@ name = "s4-codec-wasm"
 # have shipped a misleadingly-pre-release bundle for a v0.8.x workspace).
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
+rust-version = "1.92"
 license.workspace = true
 authors.workspace = true
 repository.workspace = true

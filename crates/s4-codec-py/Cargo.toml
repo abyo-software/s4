@@ -9,7 +9,7 @@ version.workspace = true
 # pyo3 0.23+ would let us go to 2024, but 0.22 is the latest stable line
 # documented in the issue and the rest of the workspace's pin.
 edition = "2021"
-rust-version.workspace = true
+rust-version = "1.92"
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
