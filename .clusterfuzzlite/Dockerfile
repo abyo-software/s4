@@ -3,7 +3,7 @@
 # `cargo bolero build-clusterfuzz` で OSS-Fuzz 形式に変換する。
 FROM gcr.io/oss-fuzz-base/base-builder-rust
 
-# base image の pinned nightly (2025-09-05 = 1.91) は s4 の MSRV (1.92) より
+# base image の pinned nightly (2025-09-05 = 1.91) は s4 の MSRV (1.94.1) より
 # 古いので、新しめの nightly に date pin で切り替える。
 RUN rustup toolchain install nightly-2026-06-01 --profile minimal
 ENV RUSTUP_TOOLCHAIN=nightly-2026-06-01

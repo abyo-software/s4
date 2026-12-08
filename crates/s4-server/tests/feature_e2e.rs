@@ -249,7 +249,7 @@ use hyper::service::Service;
 use hyper_util::rt::TokioIo;
 use p256::ecdsa::SigningKey;
 use p256::ecdsa::signature::Signer;
-use rand::rngs::OsRng;
+use p256::elliptic_curve::Generate;
 use s4_server::routing::HealthRouter;
 use s4_server::service::SigV4aGate;
 use s4_server::sigv4a::{REGION_SET_HEADER, SigV4aCredentialStore};
@@ -445,7 +445,7 @@ async fn sigv4a_verify_real_listener_e2e() {
     // Boot the SigV4a gate with a fresh keypair under access-key-id
     // "AKIAE2E", wrap a `HealthRouter` around a noop inner service,
     // and bind to a random port.
-    let signing = SigningKey::random(&mut OsRng);
+    let signing = SigningKey::generate();
     let verifying = p256::ecdsa::VerifyingKey::from(&signing);
     let host = spawn_sigv4a_listener("AKIAE2E", verifying).await;
 
@@ -527,7 +527,7 @@ async fn sigv4a_verify_real_listener_e2e() {
 /// receive timestamp.
 #[tokio::test]
 async fn sigv4a_replay_within_window_ok_old_replay_403() {
-    let signing = SigningKey::random(&mut OsRng);
+    let signing = SigningKey::generate();
     let verifying = p256::ecdsa::VerifyingKey::from(&signing);
     let host = spawn_sigv4a_listener("AKIAREPLAY", verifying).await;
     let path = "/test-bucket/key";

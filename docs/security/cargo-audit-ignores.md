@@ -5,9 +5,7 @@
 
 ```
 cargo audit \
-  --ignore RUSTSEC-2025-0134 \
-  --ignore RUSTSEC-2026-0387 \
-  --ignore RUSTSEC-2026-0435
+  --ignore RUSTSEC-2025-0134
 ```
 
 Each ignore is an **accepted risk** with the rationale + mitigation
@@ -35,6 +33,20 @@ The titles below match `cargo audit` output exactly; the
   `cargo tree -i rustls-webpki@0.101.7` → no matching package; only
   rustls-webpki 0.103.x remains.
 
+- **RUSTSEC-2026-0387** (`crypto-bigint 0.4.9` / `0.5.5`, timing variability)
+  and **RUSTSEC-2026-0435** (`thrift 0.17.0`, unbounded allocation) —
+  **removed 2026-12-08**. The vendored `s3s` moved from the RustCrypto
+  release candidates (`hmac =0.13.0-rc.5`, `sha1` / `sha2` / `md-5`
+  `=0.11.0-rc.5`) to the stable releases, which unblocked `aws-sigv4` 1.6
+  (`p256 0.14` / `crypto-bigint 0.7`); `s4-server` moved its own SigV4a
+  verifier to `p256 0.14` / `ecdsa 0.17`; `parquet` / `arrow` went from 55 to
+  60.2, which no longer depends on the `thrift` crate and also clears the
+  `arrow-data` / `parquet` unsound warnings RUSTSEC-2026-0442 /
+  RUSTSEC-2026-0595. The AWS SDK crates now need rustc 1.94.1, so the MSRV
+  went from 1.92 to 1.94.1. Verified: `cargo audit` reports no
+  vulnerabilities; `cargo tree -i crypto-bigint@0.5.5` and `cargo tree -i
+  thrift` → no matching package.
+
 ## RUSTSEC-2025-0134 — rustls-pemfile is unmaintained
 
 | Field | Value |
@@ -46,30 +58,6 @@ The titles below match `cargo audit` output exactly; the
 | Mitigation | The TLS cert + key files are operator-controlled (paths passed via `--tls-cert` + `--tls-key`, read at startup). PEM input is therefore trusted operator-controlled material, not adversary-controlled — even a hypothetical parsing bug in rustls-pemfile would not be reachable from an unauthenticated network attacker. The risk window is closer to "operator misconfigures their own TLS material" than a remote vulnerability. |
 | Upstream tracking | Issue #92 in this repo (migrate `tls.rs` to `rustls-pki-types`'s PEM API). |
 | Re-evaluate by | When the migration to `rustls-pki-types` lands in v1.x. |
-
-## RUSTSEC-2026-0387 — crypto-bigint: multiple timing variability issues in operations intended to be constant-time
-
-| Field | Value |
-|---|---|
-| Crate | `crypto-bigint 0.4.9` and `0.5.5` (patched: `>= 0.7.6`, a semver-incompatible major). |
-| Severity | Timing side channel (no fixed version reachable inside the current semver ranges). |
-| Reachable from S4 | Transitive only, two paths. (a) The AWS SDK's SigV4a *signer*: `crypto-bigint 0.4.9` ← `elliptic-curve 0.12` ← `ecdsa 0.14` ← `p256 0.11` ← `aws-sigv4 1.4.x` (`sigv4a` feature, enabled by `aws-runtime`), and `crypto-bigint 0.5.5` ← `aws-sigv4` directly. (b) `crypto-bigint 0.5.5` ← `elliptic-curve 0.13` ← `p256 0.13`, which `s4-server` uses in `src/sigv4a.rs` to *verify* incoming SigV4a (ECDSA P-256) signatures when `--sigv4a-credentials` is set. S4 never calls crypto-bigint directly. |
-| Why ignored | No release in the current semver ranges is fixed. Newer `aws-sigv4` releases still depend on the old P-256 stack, need rustc 1.94.1 (above the 1.92 MSRV) and conflict with the `hmac = "=0.13.0-rc.5"` pin in the vendored `s3s` crate, so clearing path (a) would mean forking the AWS SDK dependency graph (policy condition 1). Moving path (b) to `p256 0.14` alone would not clear the advisory while (a) remains. |
-| Mitigation | Path (a): S4 signs backend requests with plain SigV4 (HMAC-SHA256) against a single configured endpoint; no S4 code path selects SigV4a signing, and a client-side timing leak would need an attacker able to time S4's own outgoing signing. Path (b): ECDSA *verification* only processes public data (the client's public key, the message and the signature); no secret scalar is involved, so timing variability there does not expose key material. |
-| Upstream tracking | aws-sdk-rust moving `aws-sigv4`'s `sigv4a` feature to a `crypto-bigint >= 0.7` stack; then bump `p256` / `ecdsa` in `crates/s4-server/Cargo.toml` to the matching release. |
-| Re-evaluate by | **2027-03-08**, or as soon as an `aws-sigv4` release compatible with our MSRV and `s3s` pins drops crypto-bigint < 0.7. |
-
-## RUSTSEC-2026-0435 — thrift: unbounded memory allocation in binary protocol `read_bytes`
-
-| Field | Value |
-|---|---|
-| Crate | `thrift 0.17.0` (patched: `>= 0.23.0`). |
-| Severity | Denial of service (memory exhaustion) when decoding a crafted Thrift payload. |
-| Reachable from S4 | Only with the **off-by-default** `parquet-recompact` feature of `s4-server`: `thrift 0.17` ← `parquet 55` (Parquet footer metadata decoding). The default build, the published container images and the Helm chart do not enable the feature, so `thrift` is not compiled into them. |
-| Why ignored | The fix requires `parquet >= 57.3.3` (a semver-major bump of `parquet` + `arrow` from 55), which is an API migration of `s4 parquet-recompact`, not a lockfile update. |
-| Mitigation | `s4 parquet-recompact` is an operator-invoked offline batch command, not a network-facing code path: a hostile Parquet object can at worst make that one batch process run out of memory, it cannot affect the gateway. Operators can restrict the command to buckets they control. |
-| Upstream tracking | This repo: bump `parquet` / `arrow` to >= 57.3.3 (also clears the `arrow-data` / `parquet` *unsound* warnings RUSTSEC-2026-0442 / RUSTSEC-2026-0595). |
-| Re-evaluate by | **2027-03-08**, or when the parquet/arrow bump lands. |
 
 ## Policy: when to add a new ignore
 

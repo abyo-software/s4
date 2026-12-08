@@ -677,6 +677,11 @@ impl MeterUsageClient for SdkMeteringClient {
         dry_run: bool,
     ) -> Result<MeterUsageResponse, MeterUsageCallError> {
         let ts = aws_sdk_marketplacemetering::primitives::DateTime::from(timestamp);
+        // `UsageQuantity` (integer) is deprecated in favour of
+        // `UsageQuantityAsDecimal`, but the integer field is what the live
+        // metered-listing E2E verified byte-exact; switching the wire field
+        // needs its own live re-verification, so it stays for now.
+        #[allow(deprecated)]
         match self
             .client
             .meter_usage()
