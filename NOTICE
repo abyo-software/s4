@@ -40,6 +40,10 @@ Each component remains under its own license:
      DOES bundle libnvcomp.so* from NVIDIA's redist archive, together with
      that archive's LICENSE and NOTICE under /usr/share/doc/s4/nvcomp/;
      nvCOMP in that image remains under NVIDIA's license.
+   - The GPU image is built on NVIDIA's CUDA runtime base image
+     (nvidia/cuda:*-runtime-ubuntu22.04); that base image's NVIDIA Deep
+     Learning Container License (/NGC-DL-CONTAINER-LICENSE in the image) and
+     the Ubuntu package licenses (/usr/share/doc/*/copyright) also apply.
 
 4. Rust crates from the Rust ecosystem
    - Under the licenses accepted in about.toml (MIT, Apache-2.0, BSD, ISC,

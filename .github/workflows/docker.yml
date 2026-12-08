@@ -186,7 +186,7 @@ jobs:
             org.opencontainers.image.title=s4${{ matrix.flavor == 'gpu' && '-gpu' || '' }}
             org.opencontainers.image.description=Drop-in S3-compatible storage gateway with GPU-accelerated transparent compression (${{ matrix.flavor }} build)
             org.opencontainers.image.vendor=abyo-software
-            org.opencontainers.image.licenses=${{ matrix.flavor == 'gpu' && 'Apache-2.0 AND LicenseRef-NVIDIA-nvCOMP' || 'Apache-2.0' }}
+            org.opencontainers.image.licenses=${{ matrix.flavor == 'gpu' && 'Apache-2.0 AND LicenseRef-NVIDIA-nvCOMP AND LicenseRef-NVIDIA-Deep-Learning-Container' || 'Apache-2.0' }}
             org.opencontainers.image.source=https://github.com/abyo-software/s4
             org.opencontainers.image.documentation=https://github.com/abyo-software/s4#readme
             org.opencontainers.image.revision=${{ github.sha }}

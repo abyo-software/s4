@@ -6,6 +6,10 @@
 #   scripts/check-third-party-licenses.sh          # check (CI)
 #   scripts/check-third-party-licenses.sh --write  # regenerate in place
 set -euo pipefail
+# Generated with cargo-about 0.9.0 (install: cargo install cargo-about
+# --locked --version =0.9.0 --features cli); other versions change the text.
+v=$(cargo about --version 2>/dev/null || true)
+[[ "$v" == "cargo-about 0.9.0" ]] || { echo "error: need cargo-about 0.9.0, found '${v:-none}'" >&2; exit 1; }
 cd "$(dirname "$0")/.."
 out=docs/THIRD_PARTY_LICENSES.html
 tmp=$(mktemp)

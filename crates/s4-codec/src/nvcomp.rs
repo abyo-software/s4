@@ -7,8 +7,9 @@
 //!   それを async な [`crate::Codec`] trait に bridge する薄い adapter。
 //! - **feature gate**: `nvcomp-gpu` feature を opt-in にすることで、CUDA toolchain と
 //!   NVCOMP_HOME が無い環境でも default build (cargo check / test) が green に保たれる。
-//! - **配布形態**: nvCOMP redist は NVIDIA SLA 制約あり。Phase 1 は **BYO 方式**
-//!   (顧客が NGC からダウンロード) を default、AMI 同梱は NVIDIA 書面確認後に判断。
+//! - **配布形態**: nvCOMP redist は NVIDIA SLA 制約あり。ソースビルドは **BYO 方式**
+//!   (NVCOMP_HOME に redist を展開)。GPU コンテナイメージ (Dockerfile.gpu) は
+//!   libnvcomp.so* を NVIDIA の LICENSE / NOTICE と一緒に同梱する (NOTICE 参照)。
 //!
 //! ## 提供 codec
 //!
