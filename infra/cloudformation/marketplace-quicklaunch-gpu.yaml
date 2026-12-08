@@ -10,13 +10,12 @@
 # instance types must be in the product's supported list.
 #
 # 1.5.3 (GHSA-wqj5-2f9g-wm79): the gateway now requires client
-# credentials. S4AccessKeyId / S4SecretAccessKey are required NoEcho
-# parameters; UserData writes them to /etc/s4/client-credentials.env
-# (root, 0600) and restarts s4. Only valid with AMIs built from
-# infra/ami/ (1.5.3+), which read that file. NoEcho hides the value in
-# the CloudFormation console/API, but EC2 UserData is readable by anyone
-# allowed ec2:DescribeInstanceAttribute on the instance - the README on
-# the instance explains how to rotate the pair after launch.
+# credentials. The template does NOT take them as parameters: the AWS
+# Marketplace scan rejects template inputs that look like AWS credentials
+# (change set 6a2k6ejaobrlnu2a324pkeu8u, 2026-12-08). The 1.5.3+ AMI
+# (infra/ami/) generates a random client key pair on first boot in
+# /etc/s4/client-credentials.env (root, 0600); the operator reads it over
+# SSH and may replace it, then restarts s4. Only valid with 1.5.3+ AMIs.
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >-
   S4 - AWS Marketplace Quick Launch. Launches a single EC2 instance from
@@ -40,30 +39,12 @@ Parameters:
     Default: 10.0.0.0/8
     AllowedPattern: "^\\d+\\.\\d+\\.\\d+\\.\\d+/\\d+$"
     Description: CIDR allowed to reach the application ports.
-  S4AccessKeyId:
-    Type: String
-    NoEcho: true
-    MinLength: 3
-    MaxLength: 128
-    AllowedPattern: "^[A-Za-z0-9._-]+$"
-    ConstraintDescription: "3-128 characters: letters, digits, '.', '_' or '-'."
-    Description: >-
-      Access key id your S3 clients will sign requests with (required since
-      S4 1.5.3). This is NOT an AWS IAM key; choose any value.
-  S4SecretAccessKey:
-    Type: String
-    NoEcho: true
-    MinLength: 16
-    MaxLength: 128
-    AllowedPattern: "^[A-Za-z0-9/+=._-]+$"
-    ConstraintDescription: "16-128 characters: letters, digits, '/', '+', '=', '.', '_' or '-'."
-    Description: >-
-      Secret key paired with S4AccessKeyId (at least 16 characters). Clients
-      sign SigV4 requests with it; S4 rejects requests with a bad signature.
   KeyName:
     Type: String
     Default: ""
-    Description: Optional EC2 key pair name for SSH access (leave empty for none).
+    Description: >-
+      EC2 key pair for SSH access. Needed to read the S4 client key pair
+      generated on first boot (sudo cat /etc/s4/client-credentials.env).
 Conditions:
   HasKey: !Not [!Equals [!Ref KeyName, ""]]
 Resources:
@@ -96,31 +77,19 @@ Resources:
           Ebs:
             VolumeType: gp3
             Encrypted: true
-      UserData:
-        Fn::Base64: !Sub |
-          #!/bin/bash
-          set -eu
-          umask 077
-          install -d -m 755 /etc/s4
-          cat > /etc/s4/client-credentials.env <<'S4EOF'
-          S4_ACCESS_KEY_ID=${S4AccessKeyId}
-          S4_SECRET_ACCESS_KEY=${S4SecretAccessKey}
-          S4EOF
-          chmod 600 /etc/s4/client-credentials.env
-          systemctl restart s4.service
       Tags:
         - Key: Name
           Value: !Sub "${AWS::StackName}"
 Metadata:
   AWS::CloudFormation::Interface:
     ParameterGroups:
-      - Label: {default: "S4 client credentials (required since 1.5.3)"}
-        Parameters: [S4AccessKeyId, S4SecretAccessKey]
       - Label: {default: "Instance and network"}
         Parameters: [AmiId, InstanceType, VpcId, SubnetId, AllowedCidr, KeyName]
 Outputs:
   S4Endpoint:
-    Description: S3 endpoint URL for your clients (sign with S4AccessKeyId / S4SecretAccessKey).
+    Description: >-
+      S3 endpoint URL for your clients. Sign requests with the client key pair
+      in /etc/s4/client-credentials.env on the instance (generated on first boot).
     Value: !Sub "http://${Instance.PrivateIp}:8014"
   InstanceId:
     Value: !Ref Instance

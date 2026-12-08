@@ -11,7 +11,7 @@
 # The script installs the pinned image, the systemd units and the operator
 # README, then hardens the instance for imaging. It NEVER writes client
 # credentials into the image: /etc/s4/client-credentials.env is generated
-# (or supplied by Quick Launch UserData) on the buyer's first boot.
+# (or supplied by the operator) on the buyer's first boot.
 #
 # After it finishes, do not log in again: stop the instance from the host
 # and run `aws ec2 create-image --no-reboot`.

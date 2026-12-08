@@ -31,9 +31,11 @@ and copy for the update live in `infra/marketplace/` (container mirror +
 chart variant script, change-set generator, ASCII-clean release notes and
 usage instructions) and `infra/ami/` (AMI build script, systemd units,
 first-boot credential helper, operator README). The Quick Launch templates
-in `infra/cloudformation/` gained required NoEcho `S4AccessKeyId` /
-`S4SecretAccessKey` parameters and only work with AMIs built from
-`infra/ami/`. Update the status lines above once the change sets are
+in `infra/cloudformation/` take no credential parameters (the Marketplace
+scan rejects template inputs that look like AWS credentials - change set
+6a2k6ejaobrlnu2a324pkeu8u); the 1.5.3+ AMI built from `infra/ami/`
+generates the client key pair on first boot, and the templates only work
+with those AMIs. Update the status lines above once the change sets are
 accepted. Versions 1.4.1 - 1.5.2 are affected; 1.4.0 and earlier are not.
 The Metered Savings product (`prod-w2k57p6nnnoq4`, see metering.md) must
 be checked as well if it ever received a 1.5.x delivery option.

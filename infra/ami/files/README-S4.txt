@@ -14,9 +14,10 @@ must sign with the key pair stored in:
 
     sudo cat /etc/s4/client-credentials.env
 
-- Launched with the Marketplace CloudFormation (Quick Launch) template:
-  this file holds the S4AccessKeyId / S4SecretAccessKey you entered.
-- Launched any other way: a random pair was generated on first boot.
+A random pair was generated on first boot (also when launched with the
+Marketplace CloudFormation Quick Launch template, which takes no
+credential parameters). To use your own pair, edit the file and run
+sudo systemctl restart s4.
 
 Use them as the client's AWS access key, e.g.
 
