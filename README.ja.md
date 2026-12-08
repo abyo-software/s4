@@ -249,8 +249,9 @@ S4 は、私たちが Rust で構築する AWS ネイティブのコスト最適
 ## ライセンス
 
 Apache-2.0 ([LICENSE](LICENSE) / [NOTICE](NOTICE))。オプションの `nvcomp-gpu`
-機能は、ビルド時にプロプライエタリな NVIDIA nvCOMP SDK を取得します (バンドルされておらず、
-NVIDIA の条件のもとで各自で用意してください)。完全な第三者開示:
+機能は、ビルド時にプロプライエタリな NVIDIA nvCOMP SDK を取得します (ソースからビルドする場合は
+NVIDIA の条件のもとで各自で用意してください。GPU コンテナイメージは `libnvcomp` を NVIDIA の
+ライセンス・NOTICE とともに同梱しています。[NOTICE](NOTICE) を参照)。完全な第三者開示:
 [docs/THIRD_PARTY_LICENSES.html](docs/THIRD_PARTY_LICENSES.html)。
 
 `"S4"` および `"Squished S3"` は abyo software 合同会社の未登録商標です。

@@ -15,8 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and CI fails when it is stale (`scripts/check-third-party-licenses.sh`).
 - The GPU image bundles NVIDIA `libnvcomp.so*`; it now also carries
   nvCOMP's LICENSE and NOTICE under `/usr/share/doc/s4/nvcomp/`, its OCI
-  license label reads `Apache-2.0 AND LicenseRef-NVIDIA-nvCOMP`, and NOTICE /
-  README no longer claim the images do not bundle libnvcomp.
+  license label lists the NVIDIA nvCOMP and CUDA container licenses, and NOTICE /
+  README no longer claim the images do not bundle libnvcomp. The GPU image
+  is built on NVIDIA's CUDA runtime base image, whose own container license
+  (`/NGC-DL-CONTAINER-LICENSE` in the image) also applies; NOTICE says so.
 
 ### Security
 
@@ -3354,7 +3356,9 @@ resolved**. Tracker #111 closed.
   BSD-{2,3}-Clause / ISC / Zlib / Unicode / 0BSD / MPL-2.0 /
   OpenSSL / CDLA-Permissive-2.0). Linked from the License section of
   README. License section also got nvCOMP redistribution clarification
-  (BYO; NVIDIA SLA terms apply).
+  (BYO; NVIDIA SLA terms apply). *Correction (Unreleased): this was
+  accurate only for source builds — `Dockerfile.gpu` has bundled
+  `libnvcomp` since v0.1.0; see the Unreleased licensing entry.*
 - **#105 "When NOT to use S4" section** — already-compressed payloads
   (passthrough cost), small objects (< 16 KiB break-even), metadata-
   ops dominant workloads, ultra-low-latency tail SLOs, single-region
