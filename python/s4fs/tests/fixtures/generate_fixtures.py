@@ -140,7 +140,7 @@ def main() -> None:
             MINIO_CONTAINER,
             "-p",
             f"{MINIO_PORT}:9000",
-            "minio/minio:latest",
+            "pgsty/minio:RELEASE.2026-08-04T00-00-00Z",
             "server",
             "/data",
         ],

@@ -24,7 +24,7 @@ Raw outputs from the documented run are in [`results/`](results/).
 ```bash
 docker run -d --name esfrozen-minio -p 9000:9000 -p 9001:9001 \
   -e MINIO_ROOT_USER=minioadmin -e MINIO_ROOT_PASSWORD=minioadmin \
-  minio/minio:latest server /data --console-address ":9001"
+  pgsty/minio:RELEASE.2026-08-04T00-00-00Z server /data --console-address ":9001"
 
 export AWS_ACCESS_KEY_ID=minioadmin AWS_SECRET_ACCESS_KEY=minioadmin AWS_REGION=us-east-1
 for b in repo-direct repo-s4z3 repo-s4z9 repo-s4z19; do

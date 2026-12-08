@@ -31,7 +31,7 @@ cd ..
 ```bash
 docker run -d --name kafkabench-minio --network host \
   -e MINIO_ROOT_USER=minioadmin -e MINIO_ROOT_PASSWORD=minioadmin \
-  minio/minio:latest server /data
+  pgsty/minio:RELEASE.2026-08-04T00-00-00Z server /data
 export AWS_ACCESS_KEY_ID=minioadmin AWS_SECRET_ACCESS_KEY=minioadmin AWS_REGION=us-east-1
 for b in kafka-direct kafka-s4; do aws --endpoint-url http://localhost:9000 s3 mb s3://$b; done
 # S4 zstd-3 gateway on :8011 (the harness expects it here)

@@ -16,7 +16,7 @@ run is in [`results/loki.json`](results/loki.json).
 ```bash
 docker run -d --name lokibench-minio -p 9000:9000 \
   -e MINIO_ROOT_USER=minioadmin -e MINIO_ROOT_PASSWORD=minioadmin \
-  minio/minio:latest server /data
+  pgsty/minio:RELEASE.2026-08-04T00-00-00Z server /data
 export AWS_ACCESS_KEY_ID=minioadmin AWS_SECRET_ACCESS_KEY=minioadmin AWS_REGION=us-east-1
 for b in loki-direct loki-s4z3 loki-s4z9 loki-native; do
   aws --endpoint-url http://localhost:9000 s3 mb s3://$b; done

@@ -35,6 +35,8 @@ use s4_codec::passthrough::Passthrough;
 use s4_codec::{CodecKind, CodecRegistry};
 use s4_server::S4Service;
 use s4_server::lifecycle::{LifecycleConfig, LifecycleManager, LifecycleRule, run_scan_once};
+mod common;
+
 use testcontainers_modules::minio::MinIO;
 use testcontainers_modules::testcontainers::ContainerAsync;
 use testcontainers_modules::testcontainers::runners::AsyncRunner;
@@ -48,7 +50,7 @@ struct MinioFixture {
 }
 
 async fn start_minio() -> MinioFixture {
-    let container = MinIO::default().start().await.expect("start MinIO");
+    let container = common::minio().start().await.expect("start MinIO");
     let host = container.get_host().await.expect("host");
     let port = container.get_host_port_ipv4(9000).await.expect("api port");
     let endpoint_url = format!("http://{host}:{port}");

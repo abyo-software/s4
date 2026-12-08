@@ -40,7 +40,7 @@ services:
 
   # --- MinIO with built-in compression on text + json ---
   minio:
-    image: minio/minio:RELEASE.2024-09-13T20-26-02Z
+    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
     command: server /data --address ":9000"
     ports:
       - "9101:9000"

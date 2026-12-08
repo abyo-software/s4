@@ -21,7 +21,9 @@ name: Backend Compatibility Matrix
 # round-trip per backend through a live s4-server. Two tiers:
 #
 #   Docker-based jobs (no secrets, runs every cron firing):
-#     - MinIO        — quay.io/minio/minio:latest
+#     - MinIO        — pgsty/minio:RELEASE.2026-08-04T00-00-00Z (community build of MinIO;
+#                      minio/minio and quay.io/minio/minio are no
+#                      longer anonymously pullable)
 #     - Garage       — dxflrs/garage:v1.1.0
 #     - Ceph RGW     — quay.io/ceph/demo:latest-quincy (best-effort:
 #                      the demo image is no longer actively maintained
@@ -166,7 +168,7 @@ jobs:
             -p 9000:9000 \
             -e MINIO_ROOT_USER=minioadmin \
             -e MINIO_ROOT_PASSWORD=minioadmin \
-            quay.io/minio/minio:latest \
+            pgsty/minio:RELEASE.2026-08-04T00-00-00Z \
             server /data --address :9000
           {
             echo "BACKEND_ENDPOINT=http://127.0.0.1:9000"
