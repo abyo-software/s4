@@ -59,12 +59,29 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # Drop criterion's local state before benching. rust-cache
+          # restores `target/` with the per-benchmark directory tree
+          # under `target/criterion/` but without the saved sample
+          # files, so criterion finds `<id>/base/` and tries to
+          # compare against `base/sample.json`, which is missing. It
+          # then prints `Criterion.rs ERROR: ... sample.json` in the
+          # middle of each bencher line and the benchmark action
+          # cannot parse any result. The regression history lives in
+          # `gh-pages`, so a local baseline is never needed here.
+          rm -rf target/criterion
           cargo bench -p s4-codec \
             --bench codec_roundtrip \
             --bench frame_codec \
             --bench index_codec \
             -- --output-format bencher \
             | tee bench-output.txt
+          # Criterion reports some errors (e.g. a broken baseline) on
+          # stdout and still exits 0. Fail here with a clear message
+          # instead of letting the store step fail to parse the file.
+          if grep -q 'Criterion.rs ERROR' bench-output.txt; then
+            echo "::error::criterion reported errors; see bench-output.txt"
+            exit 1
+          fi
         timeout-minutes: 20
 
       # Bootstrap the `gh-pages` branch if it doesn't exist yet.
