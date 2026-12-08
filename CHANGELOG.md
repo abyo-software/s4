@@ -19,8 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **MSRV is now Rust 1.94.1** (was 1.92), required by the current AWS SDK
-  crates.
+- **`s4-server` MSRV is now Rust 1.94.1** (was 1.92), required by the
+  current AWS SDK crates.
 - Vendored `s3s` uses the stable RustCrypto releases (`hmac` 0.13,
   `sha1` / `sha2` / `md-5` 0.11) instead of pinned release candidates.
 - `p256` 0.14 / `ecdsa` 0.17 for SigV4a verification; `parquet` / `arrow`
@@ -30,7 +30,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   requests: the delay before retrying a non-throttling error drops from
   about 1 s to about 50 ms and the retry-quota costs change (still at most
   three attempts). A backend that returns bursts of 5xx is retried sooner
-  and can exhaust the retry quota earlier.
+  and can exhaust the retry quota earlier. Two further SDK behaviour
+  changes: a 5xx response no longer marks the backend connection as
+  poisoned (the retry may reuse it), and a backend `Retry-After` is
+  bounded relative to the exponential backoff.
+- rustls 0.23.48 changes the TLS listener's key-exchange preference to
+  P-384, X25519, P-256 (was X25519, P-256, P-384). A TLS 1.3 client that
+  sends only an X25519 key share but advertises P-384 now gets a
+  HelloRetryRequest (one extra round trip); no security impact.
+- Published library crates keep Rust 1.92 as their minimum
+  (`s4-codec`, `s4-config`, the Python and WASM bindings); only
+  `s4-server` and the vendored `s3s` crates need 1.94.1.
 - `s4 parquet-recompact` output written by `parquet` 60 no longer carries
   statistics in data-page headers (the page index still does) and
   truncates long string/binary statistics to 64 bytes. Values and row

@@ -59,7 +59,7 @@ methodology are the single source of truth — they live in
 - Backend behavior beyond S3-wire-spec compliance (e.g. how a specific backend handles a particular SigV4 edge case): we test the documented backends (see §"Backend compatibility matrix"), but breakage caused by a backend-side change is not a v2.0 trigger on our end.
 - Experimental flags marked `--allow-legacy-*` or surfaced as `unstable` in `--help`: explicitly opt-in to behavior that may change.
 - Cross-region replication and the `replication.*` config surface: shipped as **experimental scaffolding** in v0.6 with the wire path stubbed in but no production-grade reconciliation. Excluded from v1.0 freeze; promotion to first-class (with Jepsen-class consistency tests) is on the v1.x roadmap below.
-- Security advisories accepted as risk-with-mitigation: see [`docs/security/cargo-audit-ignores.md`](security/cargo-audit-ignores.md) for the 4 currently-ignored RUSTSEC advisories, each with rationale, mitigation, and upstream-tracking links. The ignore list is part of CI (`cargo audit` is a merge-block); changes to the list are visible in the diff.
+- Security advisories accepted as risk-with-mitigation: see [`docs/security/cargo-audit-ignores.md`](security/cargo-audit-ignores.md) for the currently-ignored RUSTSEC advisories, each with rationale, mitigation, and upstream-tracking links. The ignore list is part of CI (`cargo audit` is a merge-block); changes to the list are visible in the diff.
 
 ### v1.x roadmap candidates (= shipping under v1.x without breaking the contract above)
 

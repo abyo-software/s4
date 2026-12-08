@@ -99,7 +99,7 @@ jobs:
         # blast radius of a CLI break here is "CI red on next push" which
         # is loud enough that updating the pin is fine when it happens.
         run: cargo install cargo-audit --locked --version "^0.22"
-      - name: cargo audit (CVE + yanked + unmaintained)
+      - name: cargo audit (vulnerabilities block; unmaintained / unsound are reported as warnings)
         # Each ignore is an accepted risk with a review date; rationale in
         # docs/security/cargo-audit-ignores.md.
         run: |

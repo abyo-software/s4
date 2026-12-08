@@ -2,7 +2,7 @@
 name = "s4-codec"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
+rust-version = "1.92"
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
