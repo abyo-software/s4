@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [1.5.3] - unreleased
+## [1.5.3] - 2026-12-08
 
 **Security release.** Upgrade every 1.4.1 – 1.5.2 deployment. This
 release changes startup behaviour: the gateway now refuses to start until
