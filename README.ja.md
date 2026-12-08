@@ -26,8 +26,8 @@ aws-cli、Spark、Trino、DuckDB — S3 API を話すものなら何でも S4 �
 - **フレーム化オブジェクトの Range GET** — サイドカーでインデックス化されたバイト範囲が Parquet/ORC リーダに対応します。一部の SSE / multipart-SSE モードはバッファ付きフォールバックを使用します。
 
 > ☁️ **AWS Marketplace で実行 — AWS 請求、アプリ変更なし:**
-> **▶ [Metered Savings 版](https://aws.amazon.com/marketplace/pp/prodview-5aknpgmyjedc6)** — **S4 が実際に削減したバイト分だけ支払い** (回避した S3 Standard 料金の約 ⅓。削減ゼロなら料金ゼロ)。データ量を問わず、最もリスクの低い始め方です。
-> &nbsp;·&nbsp; **[EKS / ECS / Fargate 上のコンテナ](https://aws.amazon.com/marketplace/pp/prodview-kwpxxoeciis7e)** — pod ごとの定額時間課金。数 TB 以上を圧縮するなら Metered より安くなります。
+> **▶ [Metered Savings 版](https://aws.amazon.com/marketplace/pp/prodview-5aknpgmyjedc6)** — **ソフトウェア料金は S4 が実際に削減しているストレージ量に連動** (回避した S3 Standard 料金の約 ⅓。削減ゼロならソフトウェア料金ゼロ — 自前のコンピュート代は別途)。最もリスクの低い始め方で、単一のゲートウェイ pod で動作します。
+> &nbsp;·&nbsp; **[EKS / ECS / Fargate 上のコンテナ](https://aws.amazon.com/marketplace/pp/prodview-kwpxxoeciis7e)** — pod ごとの定額時間課金。pod あたり削減 ~10 TB を超えると Metered より安く、複数レプリカ構成ならこちら。
 > &nbsp;·&nbsp; **[EC2 上の CPU AMI](https://aws.amazon.com/marketplace/pp/prodview-jp3qzjuvxt4i6)** — 自己完結型インスタンス、定額時間課金。Kubernetes 不要。
 >
 > オープンソースビルドはローカルテスト用に無料です。Marketplace は AWS の調達、課金、そしてサポート付きの商用経路を追加します。[どれを選ぶべきか](#どの-marketplace-オプションを選ぶか)
@@ -64,7 +64,7 @@ Parquet、混在テキスト) において 50–80% のストレージ削減の�
 
 - **ストレージのバイト数のみ。** PUT/GET のリクエスト数とエグレスは変わりません (GET は解凍済みのペイロードを配信します)。
 - **インスタンスのサイジングは S3 料金ではなくトラフィックに追従します** — バースト可能な t シリーズのボックスは低/スパイク的なリクエストレートに適し、スループットが上がるにつれて Graviton `c7g` へ移行します。
-- **CPU から始めてください。** GPU AMI に手を伸ばすのは、データが整数/カラムナで (`nvcomp-bitcomp` は zstd の約 2 倍に対し **>10×** に達します) *かつ* GPU を稼働させ続けられるほど取り込み量が多い場合だけです。EC2 価格: us-east-1 オンデマンド、2026 年 5 月時点。
+- **CPU から始めてください。** GPU ビルドに手を伸ばすのは、データが整数/カラムナで (`nvcomp-bitcomp` は zstd の約 2 倍に対し **>10×** に達します) *かつ* GPU を稼働させ続けられるほど取り込み量が多い場合だけです。EC2 価格: us-east-1 オンデマンド、2026 年 5 月時点。
 - **ホストコストのみ。** 有料の Marketplace リスティングを実行する場合、そのソフトウェア料金は別途発生します (無料の OSS イメージにはありません) — 次の表を参照し、実際の数値を `s4 estimate` に入れてください。
 
 ### どの Marketplace オプションを選ぶか
@@ -75,16 +75,20 @@ Parquet、混在テキスト) において 50–80% のストレージ削減の�
 
 | オプション | ソフトウェア料金 | 元が取れる条件 |
 |---|---|---|
-| **[Metered Savings](https://aws.amazon.com/marketplace/pp/prodview-5aknpgmyjedc6)** | 削減 1 GB・1 時間あたり $0.00001 (削減 1 GB あたり月 ≈ $0.0073) | 最初の 1 GB から — 料金は削減額の ≈ ⅓ なので、≈ ⅔ が手元に残ります |
+| **[Metered Savings](https://aws.amazon.com/marketplace/pp/prodview-5aknpgmyjedc6)** | 現在削減中の 1 GiB・1 時間あたり $0.00001 (1 GiB あたり月 ≈ $0.0073) | 最初の 1 GiB から — 料金は削減額の ≈ ⅓ なので、≈ ⅔ が手元に残ります |
 | **[Container](https://aws.amazon.com/marketplace/pp/prodview-kwpxxoeciis7e)** | pod 時間あたり $0.10 (pod あたり月 ≈ $73) | 削減バイト × $0.023 > 月 $73、つまり pod あたり **≈ 3.2 TB 削減** (70% 削減なら元データ ≈ 4.5 TB) |
 | **[CPU AMI](https://aws.amazon.com/marketplace/pp/prodview-jp3qzjuvxt4i6)** | インスタンス時間あたり $0.05 (月 ≈ $36.50) + EC2 インスタンス代 | ソフトウェア料金分だけで ≈ 1.6 TB 削減 (70% 削減なら元データ ≈ 2.3 TB) |
 
-目安: 計測中は **Metered** から始め、`s4 savings` で pod あたり ~3 TB を大きく超える
-削減が確認できた大規模・定常フリートは **Container** に移してください。
+Container と Metered の料金が等しくなるのは $0.10 ÷ $0.00001 = **pod あたり
+削減 10,000 GiB (≈ 10 TB)** (70% 削減なら元データ ≈ 14 TB) です。それ未満なら
+Metered が安く、それを超える場合や 2 つ以上のゲートウェイレプリカが必要な場合は
+Container を使ってください。Metered は削減中のストレージ量 (savings ledger 由来) を
+1 時間ごとに課金するため、**計測レプリカはちょうど 1 つ、ledger は永続ボリューム**が
+必要です — 詳細は [docs/marketplace/metering.md](docs/marketplace/metering.md)。
 
 完全な算出方法 + `s4 estimate` によるデプロイ前シミュレータ: **[docs/savings.md](docs/savings.md)**。
 
-> この表があなたの料金に当てはまるなら、**[Metered Savings リスティング](https://aws.amazon.com/marketplace/pp/prodview-5aknpgmyjedc6)** にテスト用のプレフィックスを 1 つ向けてみてください — S4 が実際にバイトを削減するまで料金はかかりません。
+> この表があなたの料金に当てはまるなら、**[Metered Savings リスティング](https://aws.amazon.com/marketplace/pp/prodview-5aknpgmyjedc6)** にテスト用のプレフィックスを 1 つ向けてみてください — S4 が実際にバイトを削減するまでソフトウェア料金はかかりません (コンピュート代は別途)。
 
 ## 実証
 
@@ -175,7 +179,7 @@ ls -la big.log big.log.compressed big.log.roundtrip
 ## デプロイ
 
 - **コンテナ (EKS / ECS / Fargate)** — 公開イメージ + Helm チャート、任意の CPU ノードで動作、AWS による **pod-hour 課金** → **[Marketplace リスティング](https://aws.amazon.com/marketplace/pp/prodview-kwpxxoeciis7e)**。無料の `ghcr.io` イメージと同じバイナリです。メータリングは `--marketplace-product-code` (+ カスタムディメンション製品では `--marketplace-usage-dimension`、[仕組み](docs/marketplace/metering.md)) によるオプトインです。Marketplace の pod はエンタイトルメント + `aws-marketplace:MeterUsage` を必要とし、エンタイトルメントがない場合は**起動時にフェイルクローズ**します。
-- **Metered Savings (EKS / ECS / Fargate)** — 同じコンテナを pod-hour ではなく **削減 GB 単位** で AWS 請求 → **[Marketplace リスティング](https://aws.amazon.com/marketplace/pp/prodview-5aknpgmyjedc6)**。計測中の段階や、圧縮率にばらつきのあるデータに最適です。
+- **Metered Savings (EKS / ECS / Fargate)** — 同じコンテナを pod-hour ではなく **現在削減中の GiB × 時間** で AWS 請求 → **[Marketplace リスティング](https://aws.amazon.com/marketplace/pp/prodview-5aknpgmyjedc6)**。計測レプリカは 1 つ、savings ledger は永続化が必要 ([仕組み](docs/marketplace/metering.md))。計測中の段階や、削減 ~10 TB 未満の規模に最適です。
 - **EC2 CPU AMI** — S4 がプリインストールされた自己完結型の Amazon Linux 2023 イメージ、t3 / t3a / m6i / m7i / c6i / c7i での AWS による **instance-hour 課金**。起動し、S3 クライアントを向けるだけで完了 → **[Marketplace リスティング](https://aws.amazon.com/marketplace/pp/prodview-jp3qzjuvxt4i6)**。整数/カラムナデータを高スループットで処理する場合は、GPU (nvCOMP) ビルドをご自身で実行できます: [docs/gpu.md](docs/gpu.md)。
 - **セルフマネージド Kubernetes** — `ghcr.io/abyo-software/s4` イメージ + Helm チャート: **[docs/deployment.md](docs/deployment.md)**。
 
