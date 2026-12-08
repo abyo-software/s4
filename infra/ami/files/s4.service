@@ -1,0 +1,19 @@
+[Unit]
+Description=S4 - Squished S3 compression gateway
+Documentation=https://github.com/abyo-software/s4#readme file:///home/ec2-user/README-S4.txt
+After=docker.service s4-credentials.service
+Requires=docker.service s4-credentials.service
+
+[Service]
+# Read in this order; later files win. Environment files are read when this
+# unit starts, i.e. after s4-credentials.service has finished.
+EnvironmentFile=/etc/s4/s4.env
+EnvironmentFile=-/etc/s4/runtime.env
+EnvironmentFile=/etc/s4/client-credentials.env
+ExecStart=/usr/local/sbin/s4-run
+ExecStop=/usr/bin/docker stop -t 20 s4
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# s4-run - ExecStart of s4.service. Runs the pre-pulled S4 image with the
+# settings from /etc/s4/s4.env (flavor defaults, baked into the AMI),
+# /etc/s4/runtime.env (region, written at boot) and
+# /etc/s4/client-credentials.env (client key pair, never baked).
+#
+# The client secret is passed by NAME (-e VAR), so it never appears on a
+# command line visible in `ps`.
+set -euo pipefail
+
+: "${S4_IMAGE:?S4_IMAGE missing from /etc/s4/s4.env}"
+: "${S4_ACCESS_KEY_ID:?client credentials missing - see /home/ec2-user/README-S4.txt}"
+: "${S4_SECRET_ACCESS_KEY:?client credentials missing - see /home/ec2-user/README-S4.txt}"
+
+endpoint="${S4_BACKEND_ENDPOINT:-${S4_DEFAULT_BACKEND_ENDPOINT:-}}"
+: "${endpoint:?set S4_BACKEND_ENDPOINT in /etc/s4/s4.env}"
+
+gpu_args=()
+# Only request GPUs when the instance actually has one (the GPU image falls
+# back to CPU codecs otherwise; `--gpus all` would fail on a non-GPU type).
+if [ "${S4_GPU:-0}" = "1" ] && [ -e /dev/nvidia0 ]; then
+  gpu_args=(--gpus all)
+fi
+
+region_args=()
+if [ -n "${AWS_REGION:-}" ]; then
+  region_args=(-e AWS_REGION)
+fi
+
+docker rm -f s4 >/dev/null 2>&1 || true
+
+# --network host: the container reaches IMDSv2 (instance-profile backend
+# credentials) with the default hop limit of 1 and listens on the host port.
+exec docker run --rm --name s4 --network host \
+  "${gpu_args[@]}" \
+  -e S4_ACCESS_KEY_ID -e S4_SECRET_ACCESS_KEY "${region_args[@]}" \
+  "$S4_IMAGE" \
+  --host "${S4_HOST:-0.0.0.0}" --port "${S4_PORT:-8014}" \
+  --endpoint-url "$endpoint" \
+  --codec "${S4_CODEC:-cpu-zstd}" --dispatcher "${S4_DISPATCHER:-sampling}" \
+  --log-format "${S4_LOG_FORMAT:-json}" \
+  ${S4_EXTRA_ARGS:-}
