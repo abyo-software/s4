@@ -1,0 +1,17 @@
+S4 KV runs vLLM (OpenAI-compatible API) with the int4_kivi KV-cache backend as the systemd service vllm-s4kv on tcp 8000. The API requires an API key, which is generated on the instance at first boot.
+
+1. CloudFormation Quick Launch: choose VpcId and a SubnetId with outbound internet access (public IP or NAT; the model is downloaded from Hugging Face at first boot), AllowedCidr for tcp 8000 (default 10.0.0.0/8), ModelId (default Qwen/Qwen2.5-7B-Instruct; supported are head_dim 128 plain-attention models such as Qwen2.5 and Llama-3), MaxModelLen (default 8192, which fits a 7B model on g6.xlarge), and optionally KeyName and SshCidr. Acknowledge the IAM capability. The stack creates a security group, an IAM role and instance profile (SSM Session Manager, CloudWatch metrics) and the instance with an encrypted gp3 root volume (RootVolumeSize, default 200 GiB, also caches the model).
+
+2. Connect with AWS Systems Manager Session Manager (no key pair needed) or SSH as ubuntu, and read the API key:
+   sudo grep VLLM_API_KEY /etc/s4kv/s4kv.env
+   The key is the value between the single quotes (it starts with s4kv-).
+
+3. The first boot downloads and loads the model (about 10-15 minutes). The stack outputs show ApiEndpoint and HealthCheck:
+   curl http://<private-ip>:8000/health      (HTTP 200 when ready; no key needed)
+   curl -H "Authorization: Bearer <key>" http://<private-ip>:8000/v1/models
+   Any OpenAI client works with base_url http://<private-ip>:8000/v1 and api_key <key>.
+
+4. Settings are in /etc/s4kv/s4kv.env (the last line for a name wins). To change the key, the model or the context length, append for example VLLM_API_KEY=<new-key>, S4KV_MODEL_ID=<repo id> or S4KV_MAX_MODEL_LEN=<tokens>, then run: sudo systemctl restart vllm-s4kv
+   Logs: sudo journalctl -u vllm-s4kv ; boot log: /var/log/s4kv/userdata.log
+
+5. Launching the AMI without the template: the service does not start by itself. Use a root volume of at least 120 GiB and user data that writes VLLM_API_KEY=<key> to /etc/s4kv/s4kv.env, exports S4KV_MODEL_ID and S4KV_MAX_MODEL_LEN, and runs /opt/s4kv/userdata.sh, as the Quick Launch template does.
