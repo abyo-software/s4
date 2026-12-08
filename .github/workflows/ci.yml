@@ -103,17 +103,37 @@ jobs:
         # is loud enough that updating the pin is fine when it happens.
         run: cargo install cargo-audit --locked --version "^0.22"
       - name: cargo audit (CVE + yanked + unmaintained)
+        # Each ignore is an accepted risk with a review date; rationale in
+        # docs/security/cargo-audit-ignores.md.
         run: |
           cargo audit \
-            --ignore RUSTSEC-2025-0134
+            --ignore RUSTSEC-2025-0134 \
+            --ignore RUSTSEC-2026-0387 \
+            --ignore RUSTSEC-2026-0435
 
+  # The MinIO image is set in crates/s4-server/tests/common/mod.rs
+  # (`pgsty/minio`, a community build of MinIO: the official
+  # `minio/minio` / `quay.io/minio/minio` images are no longer
+  # anonymously pullable). Pre-pulling it here turns a registry outage
+  # into one clear step failure instead of a panic in every test.
   e2e:
     name: E2E (MinIO Docker)
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+      - name: pre-pull MinIO image
+        run: docker pull "${MINIO_IMAGE}"
+        env:
+          MINIO_IMAGE: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
+      - name: build tests (release)
+        # A cold release build of the workspace tests takes ~16-25 min
+        # on a standard runner; build it in its own step so the test
+        # step's timeout only measures the tests themselves.
+        run: cargo test --workspace --release --no-run
+        timeout-minutes: 40
       - name: cargo test --ignored (MinIO E2E)
         run: cargo test --workspace --release -- --ignored --test-threads=1
         timeout-minutes: 20
@@ -129,6 +149,14 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     steps:
       - uses: actions/checkout@v5
+      - name: free disk space
+        # Instrumented builds of the whole workspace exhaust the free
+        # space on a standard runner ("No space left on device"). Drop
+        # preinstalled SDKs this job never uses.
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h /
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: llvm-tools-preview
@@ -169,7 +197,9 @@ jobs:
             --example bench_framed_overhead \
             --example bench_pipeline \
             --example bench_sse_throughput
-        timeout-minutes: 10
+        # A cold release build of s4-server + deps takes >10 min on a
+        # standard runner when the rust-cache entry is missing.
+        timeout-minutes: 30
       - name: run bench_framed_overhead
         run: cargo run --release -p s4-server --example bench_framed_overhead 2>&1 | tee -a bench.log
         timeout-minutes: 3
@@ -277,7 +307,7 @@ jobs:
             -p 9000:9000 \
             -e MINIO_ROOT_USER=minioadmin \
             -e MINIO_ROOT_PASSWORD=minioadmin \
-            minio/minio:latest server /data
+            pgsty/minio:RELEASE.2026-08-04T00-00-00Z server /data
           # wait for MinIO /minio/health/live (max 60s)
           for i in $(seq 1 60); do
             if curl -fsS http://127.0.0.1:9000/minio/health/live >/dev/null 2>&1; then
