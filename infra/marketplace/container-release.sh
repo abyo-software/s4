@@ -78,7 +78,7 @@ PY
 helm lint "$work/s4-helm"
 helm template s4 "$work/s4-helm" >/dev/null
 helm package "$work/s4-helm" -d "$work"
-helm push "$work/s4-helm-${chart_version}.tgz" "oci://$mp_registry/abyo-software" | tee "$work/push.log"
+helm push "$work/s4-helm-${chart_version}.tgz" "oci://$mp_registry/abyo-software" 2>&1 | tee "$work/push.log"  # helm prints Pushed/Digest on stderr
 chart_digest="$(grep -o 'sha256:[0-9a-f]*' "$work/push.log" | tail -1)"
 echo "chart  $mp_registry/abyo-software/s4-helm:$chart_version  $chart_digest"
 
