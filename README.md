@@ -253,7 +253,8 @@ Found a vulnerability? Please **do not open a public issue** — follow
 Apache-2.0 ([LICENSE](LICENSE) / [NOTICE](NOTICE)). The optional `nvcomp-gpu`
 feature pulls the proprietary NVIDIA nvCOMP SDK at build time (BYO under NVIDIA's
 terms for source builds; the GPU container image bundles `libnvcomp` with
-NVIDIA's license and notices, see [NOTICE](NOTICE)). Full third-party disclosure:
+NVIDIA's license and notices, see [NOTICE](NOTICE)). Rust dependency license report (NOTICE covers
+nvCOMP, the CUDA base image and OS packages):
 [docs/THIRD_PARTY_LICENSES.html](docs/THIRD_PARTY_LICENSES.html).
 
 `"S4"` and `"Squished S3"` are unregistered trademarks of abyo software 合同会社.
