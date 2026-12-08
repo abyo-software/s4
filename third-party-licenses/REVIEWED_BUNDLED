@@ -4,14 +4,18 @@
 # and every GPL/LGPL text anywhere. Checked by scripts/third_party_notices.py; a file that is
 # not listed (new crate, new path or changed content) fails the license check.
 #
+# Any other path may be listed to pin it too (conventionally named root
+# license files that cover bundled code). Entries no shipped crate contains
+# fail the check, so remove pins when a crate is updated.
+#
 # Format: <crate> <path relative to the crate root> <sha256> include|omit  # note
 # `omit` only for an alternative license we do not elect.
-atomic-waker LICENSE-THIRD-PARTY 6226d0632e2e1a80c23597e964da9812ae193c535fe058154afb034e94167aa5 include  # notices of code derived from tokio/futures (MIT)
+atomic-waker LICENSE-THIRD-PARTY 6226d0632e2e1a80c23597e964da9812ae193c535fe058154afb034e94167aa5 include  # notices of code derived from tokio/futures (Apache-2.0 and MIT texts)
 aws-lc-sys LICENSE 728536b4160e051f86d7c9c388f704866b3d512cd7df97ac3516c65279523c4e include  # AWS-LC combined license; mentions GPL-2.0 only because Jitter Entropy is BSD-3-Clause OR GPL-2.0 and Amazon elects BSD-3-Clause
 aws-lc-sys aws-lc/LICENSE 977c541bd25ffe36975dde25c028c0cd15ddf3d08243983b58e8a6a3d9447523 include  # AWS-LC: Apache-2.0 / ISC (BoringSSL) / SSLeay + OpenSSL notices on OpenSSL-derived files / BSD-3-Clause (Jitter Entropy) / MIT parts; attribution only
 aws-lc-sys aws-lc/third_party/fiat/LICENSE 43e358d7b6eb109d0f51f7b3a090fd82607965767c25fadee39e922475de2061 include  # fiat-crypto: MIT
 constant_time_eq LICENSE-MIT0 9a3aeb3f63659c4c6302d315e1d98784d1e8559858a47ff9562e091bb922d28d include  # MIT-0 alternative text
-futures-lite LICENSE-THIRD-PARTY 6226d0632e2e1a80c23597e964da9812ae193c535fe058154afb034e94167aa5 include  # notices of code derived from tokio/futures (MIT)
+futures-lite LICENSE-THIRD-PARTY 6226d0632e2e1a80c23597e964da9812ae193c535fe058154afb034e94167aa5 include  # notices of code derived from tokio/futures (Apache-2.0 and MIT texts)
 linux-raw-sys LICENSE-Apache-2.0_WITH_LLVM-exception 268872b9816f90fd8e85db5a28d33f8150ebb8dd016653fb39ef1f94f2686bc5 include  # Apache-2.0 WITH LLVM-exception alternative text
 parking LICENSE-THIRD-PARTY 9a6d7a3c1b8edcc706c4b6c37f8dae9a77f02c7f9051df603f975db136b55419 include  # notices of code derived from Rust std (MIT/Apache-2.0)
 pyo3 pyo3-runtime/LICENSE-APACHE 32c76dbe0e73d79100d5ece77c158399f2e2541bc5c78548a4ba45c1cb53c5c9 include  # pyo3-runtime helper package bundled in the pyo3 source: PyO3's own MIT OR Apache-2.0
@@ -26,3 +30,5 @@ rustix LICENSE-Apache-2.0_WITH_LLVM-exception 268872b9816f90fd8e85db5a28d33f8150
 tracing-core src/spin/LICENSE 58545fed1565e42d687aecec6897d35c6d37ccb71479a137c0deb2203e125c79 include  # vendored spin: MIT
 zstd-sys zstd/COPYING f9c375a1be4a41f7b70301dd83c91cb89e41567478859b77eef375a52d782505 omit  # Zstandard GPL-2.0 alternative; we use zstd under BSD-3-Clause (zstd/LICENSE)
 zstd-sys zstd/LICENSE 7055266497633c9025b777c78eb7235af13922117480ed5c674677adc381c9d8 include  # Zstandard: BSD-3-Clause (elected)
+zstd-sys LICENSE.BSD-2-Clause 982cd76c8a6b5c597aa999be672c4f16b953eb6d074fe29c0a931d7aae2c8fc2 include  # BSD-2-Clause for zstd's bundled legacy-format decoders (zstd/lib/legacy)
+zstd-sys LICENSE.BSD-3-Clause bf7017a73a95ea63bf3716b13ec2bcd79c92942356e3408c6fb66332bad6d977 include  # BSD-3-Clause for the pregenerated bindings

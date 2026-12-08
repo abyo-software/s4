@@ -175,6 +175,11 @@ def main():
             if len(fields) != 4 or fields[3] not in ("include", "omit"):
                 sys.exit("error: REVIEWED_BUNDLED:%d: expected `<crate> <path> <sha256> include|omit`" % lineno)
             reviewed[(fields[0], fields[1], fields[2])] = fields[3]
+    # A path listed in REVIEWED_BUNDLED is pinned even when it would not
+    # otherwise need review (e.g. a conventionally named root license file
+    # that covers bundled code, like zstd-sys's LICENSE.BSD-2-Clause).
+    reviewed_paths = {(c, p) for c, p, _ in reviewed}
+    matched = set()
     unreviewed = []
 
     aliases = set()  # files identical to a text cargo-about already rendered
@@ -190,8 +195,10 @@ def main():
             name = os.path.basename(rel)
             is_license = bool(LICENSE.match(name)) or rel.startswith(("LICENSES/", "LICENCES/"))
             bundled = is_license and (os.sep in rel or not STANDARD_ROOT.match(name))
-            if bundled or NOT_ELECTED.search(text):
+            if bundled or NOT_ELECTED.search(text) or (key[0], rel) in reviewed_paths:
                 decision = reviewed.get((key[0], rel, digest))
+                if decision is not None:
+                    matched.add((key[0], rel, digest))
                 if decision is None:
                     unreviewed.append("%s %s %s %s" % (key[0], rel, digest, key[1]))
                     return False
@@ -257,6 +264,13 @@ def main():
             % (vendored_dir, "\n  ".join(unreviewed))
         )
 
+    stale = sorted(set(reviewed) - matched)
+    if stale:
+        sys.exit(
+            "error: %s/REVIEWED_BUNDLED lists files no shipped crate contains "
+            "(remove them):\n  %s" % (vendored_dir, "\n  ".join(" ".join(k) for k in stale))
+        )
+
     missing = sorted(
         k + (i,) for k, ids in fallback.items() for i in ids if k + (i,) not in resolved
     )
@@ -276,7 +290,9 @@ def main():
         " the list above: other license files at a crate&apos;s root, licenses of"
         " code bundled inside crates, and the actual license text of crates for"
         " which the list above shows a generic template (for example with"
-        " &lt;year&gt; placeholders).</p>",
+        " &lt;year&gt; placeholders). Texts of alternative licenses that are not"
+        " elected (for example the GPL-2.0 option of zstd, used here under"
+        " BSD-3-Clause) are not reproduced.</p>",
         '        <ul class="licenses-list">',
     ]
     for entry in sorted(entries.values(), key=lambda e: sorted(e["uses"])[0]):
