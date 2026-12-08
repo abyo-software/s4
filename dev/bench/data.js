@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796706980643,
+  "lastUpdate": 1796712604355,
   "repoUrl": "https://github.com/abyo-software/s4",
   "entries": {
     "s4-codec criterion benches": [
@@ -25554,6 +25554,234 @@ window.BENCHMARK_DATA = {
           {
             "name": "lookup_range_1024f/span_256MiB",
             "value": 24,
+            "range": "± 0",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "youichi.uda@gmail.com",
+            "name": "Youichi Uda",
+            "username": "youichi-uda"
+          },
+          "committer": {
+            "email": "youichi.uda@gmail.com",
+            "name": "Youichi Uda",
+            "username": "youichi-uda"
+          },
+          "distinct": true,
+          "id": "46bf95fbb47c1123be5a187671783c337ac2e467",
+          "message": "bench: give S4 gateways client credentials (1.5.3 startup requirement)\n\nSince 1.5.3 the gateway refuses to start without client credentials and\nverifies every SigV2/SigV4 signature. The bench harnesses started S4\nwith backend credentials only. Every harness client (aws-cli, ES, Loki,\nKafka, OpenSearch) already signs with the local dummy MinIO pair, so\nthe gateways now accept that same pair via S4_ACCESS_KEY_ID /\nS4_SECRET_ACCESS_KEY:\n\n- comparison/docker-compose.yml: s4-cpu and s4-gpu services\n- elasticsearch-frozen/phase_b4_ha.sh: overridable defaults\n- elasticsearch-frozen, grafana-loki, kafka-tiered,\n  opensearch-searchable READMEs: gateway launch blocks\n\nThe recompact / parquet-recompact CLI calls are not server mode and need\nno change.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-08T15:41:01+09:00",
+          "tree_id": "f22de7896c7376412bb0f5cde42d76d5137fd6fe",
+          "url": "https://github.com/abyo-software/s4/commit/46bf95fbb47c1123be5a187671783c337ac2e467"
+        },
+        "date": 1796712602944,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "compress/cpu_zstd_lvl3/1KiB",
+            "value": 47660,
+            "range": "± 3306",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "compress/cpu_gzip_lvl6/1KiB",
+            "value": 43872,
+            "range": "± 2071",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "compress/passthrough/1KiB",
+            "value": 367,
+            "range": "± 1",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "compress/cpu_zstd_lvl3/1MiB",
+            "value": 2713371,
+            "range": "± 155836",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "compress/cpu_gzip_lvl6/1MiB",
+            "value": 42811864,
+            "range": "± 82857",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "compress/passthrough/1MiB",
+            "value": 205844,
+            "range": "± 1789",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "compress/cpu_zstd_lvl3/16MiB",
+            "value": 56129393,
+            "range": "± 2755534",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "compress/cpu_gzip_lvl6/16MiB",
+            "value": 778442678,
+            "range": "± 2964525",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "compress/passthrough/16MiB",
+            "value": 3295050,
+            "range": "± 90917",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "decompress/cpu_zstd_lvl3/1KiB",
+            "value": 21606,
+            "range": "± 1825",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "decompress/cpu_gzip_lvl6/1KiB",
+            "value": 31504,
+            "range": "± 1605",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "decompress/passthrough/1KiB",
+            "value": 379,
+            "range": "± 1",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "decompress/cpu_zstd_lvl3/1MiB",
+            "value": 583663,
+            "range": "± 19868",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "decompress/cpu_gzip_lvl6/1MiB",
+            "value": 1544109,
+            "range": "± 26405",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "decompress/passthrough/1MiB",
+            "value": 206002,
+            "range": "± 4564",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "decompress/cpu_zstd_lvl3/16MiB",
+            "value": 18671503,
+            "range": "± 539041",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "decompress/cpu_gzip_lvl6/16MiB",
+            "value": 33507433,
+            "range": "± 920303",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "decompress/passthrough/16MiB",
+            "value": 3335932,
+            "range": "± 39114",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "cpu_zstd_levels_1MiB/compress/1",
+            "value": 1586610,
+            "range": "± 23132",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "cpu_zstd_levels_1MiB/compress/3",
+            "value": 2738130,
+            "range": "± 78470",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "cpu_zstd_levels_1MiB/compress/22",
+            "value": 599451035,
+            "range": "± 4981496",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "write_frame/single/4KiB",
+            "value": 115,
+            "range": "± 1",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "write_frame/single/256KiB",
+            "value": 5819,
+            "range": "± 26",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "frame_iter/16f_64KiB",
+            "value": 771,
+            "range": "± 8",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "frame_iter/256f_4KiB",
+            "value": 12271,
+            "range": "± 368",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "encode_index/128f",
+            "value": 3230,
+            "range": "± 63",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "encode_index/1024f",
+            "value": 24390,
+            "range": "± 430",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "encode_index/4096f",
+            "value": 100052,
+            "range": "± 2493",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "decode_index/128f",
+            "value": 624,
+            "range": "± 2",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "decode_index/1024f",
+            "value": 4485,
+            "range": "± 31",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "decode_index/4096f",
+            "value": 17624,
+            "range": "± 75",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "lookup_range_1024f/small_head",
+            "value": 27,
+            "range": "± 0",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "lookup_range_1024f/mid_16MiB",
+            "value": 27,
+            "range": "± 0",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "lookup_range_1024f/span_256MiB",
+            "value": 27,
             "range": "± 0",
             "unit": "ns/iter"
           }
