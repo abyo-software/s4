@@ -1,24 +1,24 @@
 # AWS Marketplace listing — source of truth
 
-Status (verified 2026-06-23 via Marketplace Catalog API, seller account
-393886308285) — **both products Public / live**:
+Status (verified 2026-12-08 via Marketplace Catalog + Discovery API, seller
+account 393886308285; all three Public products carry s4 1.5.3):
 
-- **GPU AMI** — `prod-l5my73chs43y6` ("S4 - Squished S3: GPU S3 Compression
-  Gateway (EC2 AMI)"): **Public / live, v1.4.0 latest** →
-  https://aws.amazon.com/marketplace/pp/prodview-yvesl7lunql6i
+- **Metered Savings** — `prod-w2k57p6nnnoq4` ("S4 - Squished S3:
+  Compression Gateway (Metered Savings)"): **Public**, container delivery,
+  `GBSavedHours` at `$0.00001` per GiB-saved-hour (see
+  [metering.md](metering.md)) →
+  https://aws.amazon.com/marketplace/pp/prodview-5aknpgmyjedc6
 - **Container** — `prod-nimrbd77e4xfs` ("S4 - Squished S3: Transparent S3
-  Compression Gateway"): **Public / live, v1.4.0 latest** →
+  Compression Gateway"): **Public**, `$0.10` per pod-hour →
   https://aws.amazon.com/marketplace/pp/prodview-kwpxxoeciis7e
 - **CPU AMI** — `prod-4opohg7jaqo24` ("S4 - Squished S3: CPU S3 Compression
-  Gateway (EC2 AMI)"): created 2026-06-23, **Limited / live for targeted
-  buyers**, `$0.05/instance-hour` on t3 / t3a / m6i / m7i / c6i / c7i
-  families (44 instance types, x86_64 only). Public-availability change
-  set `95wlqe3za88a3c3gc8zzt4dlf` submitted same day and awaiting AWS
-  review (~1-2 weeks). The GPU AMI listing remains the right choice for
-  integer/columnar workloads at high throughput; the CPU AMI listing
-  exists so the AMI flavor matches the gateway's CPU sales pitch for
-  buyers who don't want GPU drivers or who run on general-purpose /
-  compute families.
+  Gateway (EC2 AMI)"): **Public**, `$0.05/instance-hour` on t3 / t3a / m6i /
+  m7i / c6i / c7i families (x86_64 only) →
+  https://aws.amazon.com/marketplace/pp/prodview-jp3qzjuvxt4i6
+- **GPU AMI** — `prod-l5my73chs43y6` ("S4 - Squished S3: GPU S3 Compression
+  Gateway (EC2 AMI)"): **Restricted since 2026-12-02** (not purchasable by
+  new buyers; a visibility change is under AWS review). Do not link it from
+  user-facing docs until it is purchasable again.
 - **Cleanup**: a stale duplicate container draft `prod-xhip4gvojbuuy`
   (Visibility: Draft) is harmless — Catalog API rejects `DeleteResources`
   for `ContainerProduct@1.0`, so it can only be purged by AWS
@@ -115,8 +115,9 @@ measured in the repo.
 - Model: **hourly, per pod** (custom-dimension MeterUsage route since
   chart 0.3.4 / s4 v1.2.2; one MeterUsage record per pod-hour on dimension
   `PID1`; fail-closed on entitlement DryRun at boot).
-- Dimension: per-pod/hour. Price point: operator decision at submit
-  time (comparable infra tools list at roughly $0.05-0.30/pod/hour).
+- Dimension: per-pod/hour at `$0.10` (Container listing, 2026-12-08).
+  The Metered Savings listing prices `GBSavedHours` instead; the CPU AMI
+  is `$0.05/instance-hour`.
 - Paid listing prerequisites on the seller account: completed tax
   interview + banking deposit information (Management Portal).
 

@@ -2,9 +2,10 @@
 
 Status: **code shipped** (2026-07-06) — `--marketplace-metered-savings`,
 off by default, inert without the flag; operator docs in
-[metering.md](metering.md). The listing-side dimension is NOT submitted
-to AWS Marketplace until explicitly approved by the seller (rollout
-§ below).
+[metering.md](metering.md). Listing: the dedicated Metered Savings product
+`prod-w2k57p6nnnoq4` is **Public** as of 2026-12-08
+([listing.md](listing.md)); the rollout sections below are the
+2026-07 history.
 
 ## Problem
 

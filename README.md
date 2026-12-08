@@ -27,8 +27,8 @@ changes is the endpoint URL.
 - **Range GET for framed objects** — sidecar-indexed byte ranges serve Parquet/ORC readers; some SSE / multipart-SSE modes use a buffered fallback.
 
 > ☁️ **Run it on AWS Marketplace — AWS-billed, no app changes:**
-> **▶ [Metered Savings edition](https://aws.amazon.com/marketplace/pp/prodview-5aknpgmyjedc6)** — **you pay only for bytes S4 actually saved** (about ⅓ of the S3 Standard cost it avoids; saving nothing costs nothing). The lowest-risk way to start, at any data size.
-> &nbsp;·&nbsp; **[Container on EKS / ECS / Fargate](https://aws.amazon.com/marketplace/pp/prodview-kwpxxoeciis7e)** — flat hourly fee per pod; cheaper than Metered once you compress several TB.
+> **▶ [Metered Savings edition](https://aws.amazon.com/marketplace/pp/prodview-5aknpgmyjedc6)** — **the software fee tracks the storage S4 actually saves** (about ⅓ of the S3 Standard cost it avoids; no saving, no software fee — your own compute still costs). The lowest-risk way to start; runs as a single gateway pod.
+> &nbsp;·&nbsp; **[Container on EKS / ECS / Fargate](https://aws.amazon.com/marketplace/pp/prodview-kwpxxoeciis7e)** — flat hourly fee per pod; cheaper than Metered above ~10 TB saved per pod, and the option for multi-replica fleets.
 > &nbsp;·&nbsp; **[CPU AMI on EC2](https://aws.amazon.com/marketplace/pp/prodview-jp3qzjuvxt4i6)** — self-contained instance, flat hourly fee; no Kubernetes needed.
 >
 > The open-source build is free for local testing; Marketplace adds AWS procurement, billing, and the supported commercial path. [Which one fits?](#which-marketplace-option)
@@ -65,7 +65,7 @@ sooner than a GPU-first framing suggests:
 
 - **Storage bytes only.** PUT/GET request count and egress are unchanged (GET serves the decompressed payload).
 - **Instance sizing tracks traffic, not your S3 bill** — a burstable t-series box suits low/spiky request rates; move to Graviton `c7g` as throughput climbs.
-- **Start on CPU.** Reach for the GPU AMI only when your data is integer/columnar (`nvcomp-bitcomp` hits **>10×** vs zstd's ~2×) *and* ingest is high enough to keep a GPU busy. EC2 prices: us-east-1 on-demand, May 2026.
+- **Start on CPU.** Reach for the GPU build only when your data is integer/columnar (`nvcomp-bitcomp` hits **>10×** vs zstd's ~2×) *and* ingest is high enough to keep a GPU busy. EC2 prices: us-east-1 on-demand, May 2026.
 - **Host cost only.** If you run the paid Marketplace listing, its software fee is separate (the free OSS image has none) — see the next table, and plug your real numbers into `s4 estimate`.
 
 ### Which Marketplace option?
@@ -76,16 +76,21 @@ storage it saves ($0.023/GB-month, us-east-1 first 50 TB). List prices on
 
 | Option | Software fee | Pays for itself when |
 |---|---|---|
-| **[Metered Savings](https://aws.amazon.com/marketplace/pp/prodview-5aknpgmyjedc6)** | $0.00001 per GB saved per hour (≈ $0.0073 per GB saved per month) | From the first GB saved — the fee is ≈ ⅓ of the saving, so you keep ≈ ⅔ |
+| **[Metered Savings](https://aws.amazon.com/marketplace/pp/prodview-5aknpgmyjedc6)** | $0.00001 per GiB currently saved, per hour (≈ $0.0073 per GiB per month) | From the first GiB saved — the fee is ≈ ⅓ of the saving, so you keep ≈ ⅔ |
 | **[Container](https://aws.amazon.com/marketplace/pp/prodview-kwpxxoeciis7e)** | $0.10 per pod-hour (≈ $73/month per pod) | Saved bytes × $0.023 > $73/month, i.e. **≈ 3.2 TB saved** per pod (≈ 4.5 TB of original data at 70% saved) |
 | **[CPU AMI](https://aws.amazon.com/marketplace/pp/prodview-jp3qzjuvxt4i6)** | $0.05 per instance-hour (≈ $36.50/month) plus the EC2 instance | ≈ 1.6 TB saved for the software fee alone (≈ 2.3 TB of original data at 70% saved) |
 
-Rule of thumb: start on **Metered** while you measure; move a large, steady
-fleet to **Container** once `s4 savings` shows well over ~3 TB saved per pod.
+Container and Metered cost the same at $0.10 ÷ $0.00001 = **10,000 GiB
+(≈ 10 TB) saved per pod** (≈ 14 TB of original data at 70% saved). Below
+that, Metered is cheaper; above it, or when you need more than one gateway
+replica, use Container. Metered bills the stock of storage currently saved
+(from the savings ledger) once per hour, so it needs **exactly one metering
+replica and a persistent ledger volume** — details in
+[docs/marketplace/metering.md](docs/marketplace/metering.md).
 
 Full methodology + the `s4 estimate` pre-deployment simulator: **[docs/savings.md](docs/savings.md)**.
 
-> If this table matches your bill, point one test prefix at the **[Metered Savings listing](https://aws.amazon.com/marketplace/pp/prodview-5aknpgmyjedc6)** — you pay nothing until S4 actually saves bytes.
+> If this table matches your bill, point one test prefix at the **[Metered Savings listing](https://aws.amazon.com/marketplace/pp/prodview-5aknpgmyjedc6)** — there is no software fee until S4 actually saves bytes (your compute still costs).
 
 ## Proof
 
@@ -176,7 +181,7 @@ Other install paths — cargo, pip, WASM, build-from-source: **[docs/install.md]
 ## Deploy
 
 - **Container (EKS / ECS / Fargate)** — published image + Helm chart, runs on any CPU node, AWS-billed **per pod-hour** → **[Marketplace listing](https://aws.amazon.com/marketplace/pp/prodview-kwpxxoeciis7e)**. Same binary as the free `ghcr.io` image; metering is opt-in via `--marketplace-product-code` (+ `--marketplace-usage-dimension` for custom-dimension products, see [how it works](docs/marketplace/metering.md)). Marketplace pods need an entitlement + `aws-marketplace:MeterUsage` and **fail closed at boot** if not entitled.
-- **Metered Savings (EKS / ECS / Fargate)** — same container, AWS-billed **per GB saved** instead of per pod-hour → **[Marketplace listing](https://aws.amazon.com/marketplace/pp/prodview-5aknpgmyjedc6)**. Best while you are still measuring, or for data that compresses unevenly.
+- **Metered Savings (EKS / ECS / Fargate)** — same container, AWS-billed **per GiB currently saved, per hour** instead of per pod-hour → **[Marketplace listing](https://aws.amazon.com/marketplace/pp/prodview-5aknpgmyjedc6)**. Single metering replica with a persistent savings ledger ([how it works](docs/marketplace/metering.md)); best while you are still measuring, or below ~10 TB saved.
 - **EC2 CPU AMI** — self-contained Amazon Linux 2023 image with S4 preinstalled, AWS-billed **per instance-hour** on t3 / t3a / m6i / m7i / c6i / c7i. Launch, point your S3 clients at it, done → **[Marketplace listing](https://aws.amazon.com/marketplace/pp/prodview-jp3qzjuvxt4i6)**. For high-throughput integer/columnar data, run the GPU (nvCOMP) build yourself: [docs/gpu.md](docs/gpu.md).
 - **Self-managed Kubernetes** — `ghcr.io/abyo-software/s4` image + Helm chart: **[docs/deployment.md](docs/deployment.md)**.
 
