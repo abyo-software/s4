@@ -52,7 +52,9 @@ Why stock, not flow:
   *shared* ledger file would bill the same stock once per replica (AWS
   does not dedup `MeterUsage` across callers). v1.5 therefore requires
   **exactly one metering replica** (the flag docs + a boot WARN state
-  this); the primary target is the single-instance AMI deployment.
+  this); the target is a single gateway container (one ECS task / one
+  Kubernetes pod) with a persistent ledger volume — the Public listing is
+  container delivery.
   Fleet-accurate aggregation (backend-scan derivation or a leader
   lease) is the documented follow-up before recommending the flag on
   multi-replica fleets.
@@ -63,7 +65,8 @@ Why stock, not flow:
   path; a pod restart with ephemeral storage resets it, and the metered
   quantity restarts from the bytes processed since. This errs in the
   customer's favor. Deployments that want accurate metering should give
-  the ledger a persistent volume (AMI/EBS deployments get this free).
+  the ledger a persistent volume (a PersistentVolumeClaim on EKS, an EFS
+  or EBS volume on ECS).
   `s4 maintain`-driven re-derivation of the ledger from a backend scan
   is the follow-up that closes this gap.
 - **Deleted objects.** The ledger already applies deletion deltas

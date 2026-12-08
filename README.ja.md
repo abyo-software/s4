@@ -65,7 +65,7 @@ Parquet、混在テキスト) において 50–80% のストレージ削減の�
 - **ストレージのバイト数のみ。** PUT/GET のリクエスト数とエグレスは変わりません (GET は解凍済みのペイロードを配信します)。
 - **インスタンスのサイジングは S3 料金ではなくトラフィックに追従します** — バースト可能な t シリーズのボックスは低/スパイク的なリクエストレートに適し、スループットが上がるにつれて Graviton `c7g` へ移行します。
 - **CPU から始めてください。** GPU ビルドに手を伸ばすのは、データが整数/カラムナで (`nvcomp-bitcomp` は zstd の約 2 倍に対し **>10×** に達します) *かつ* GPU を稼働させ続けられるほど取り込み量が多い場合だけです。EC2 価格: us-east-1 オンデマンド、2026 年 5 月時点。
-- **ホストコストのみ。** 有料の Marketplace リスティングを実行する場合、そのソフトウェア料金は別途発生します (無料の OSS イメージにはありません) — 次の表を参照し、実際の数値を `s4 estimate` に入れてください。
+- **ホストコストのみ。** 有料の Marketplace リスティングを実行する場合、そのソフトウェア料金は別途発生します (無料の OSS イメージにはありません) — `s4 estimate` で削減できる GB を見積もり、次の表に当てはめてください。
 
 ### どの Marketplace オプションを選ぶか
 
@@ -76,7 +76,7 @@ Parquet、混在テキスト) において 50–80% のストレージ削減の�
 | オプション | ソフトウェア料金 | 元が取れる条件 |
 |---|---|---|
 | **[Metered Savings](https://aws.amazon.com/marketplace/pp/prodview-5aknpgmyjedc6)** | 現在削減中の 1 GiB・1 時間あたり $0.00001 (1 GiB あたり月 ≈ $0.0073) | 最初の 1 GiB から — 料金は削減額の ≈ ⅓ なので、≈ ⅔ が手元に残ります |
-| **[Container](https://aws.amazon.com/marketplace/pp/prodview-kwpxxoeciis7e)** | pod 時間あたり $0.10 (pod あたり月 ≈ $73) | 削減バイト × $0.023 > 月 $73、つまり pod あたり **≈ 3.2 TB 削減** (70% 削減なら元データ ≈ 4.5 TB) |
+| **[Container](https://aws.amazon.com/marketplace/pp/prodview-kwpxxoeciis7e)** | pod 時間あたり $0.10 (pod あたり月 ≈ $73) | 削減 GB × $0.023 > 月 $73、つまり pod あたり **≈ 3.2 TB 削減** (70% 削減なら元データ ≈ 4.5 TB) |
 | **[CPU AMI](https://aws.amazon.com/marketplace/pp/prodview-jp3qzjuvxt4i6)** | インスタンス時間あたり $0.05 (月 ≈ $36.50) + EC2 インスタンス代 | ソフトウェア料金分だけで ≈ 1.6 TB 削減 (70% 削減なら元データ ≈ 2.3 TB) |
 
 Container と Metered の料金が等しくなるのは $0.10 ÷ $0.00001 = **pod あたり
@@ -86,7 +86,7 @@ Container を使ってください。Metered は削減中のストレージ量 (
 1 時間ごとに課金するため、**計測レプリカはちょうど 1 つ、ledger は永続ボリューム**が
 必要です — 詳細は [docs/marketplace/metering.md](docs/marketplace/metering.md)。
 
-完全な算出方法 + `s4 estimate` によるデプロイ前シミュレータ: **[docs/savings.md](docs/savings.md)**。
+ストレージ削減の算出方法 + `s4 estimate` によるデプロイ前シミュレータ (ストレージのみ。ホスト代・ソフトウェア料金は含みません): **[docs/savings.md](docs/savings.md)**。
 
 > この表があなたの料金に当てはまるなら、**[Metered Savings リスティング](https://aws.amazon.com/marketplace/pp/prodview-5aknpgmyjedc6)** にテスト用のプレフィックスを 1 つ向けてみてください — S4 が実際にバイトを削減するまでソフトウェア料金はかかりません (コンピュート代は別途)。
 

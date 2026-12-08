@@ -66,7 +66,7 @@ sooner than a GPU-first framing suggests:
 - **Storage bytes only.** PUT/GET request count and egress are unchanged (GET serves the decompressed payload).
 - **Instance sizing tracks traffic, not your S3 bill** — a burstable t-series box suits low/spiky request rates; move to Graviton `c7g` as throughput climbs.
 - **Start on CPU.** Reach for the GPU build only when your data is integer/columnar (`nvcomp-bitcomp` hits **>10×** vs zstd's ~2×) *and* ingest is high enough to keep a GPU busy. EC2 prices: us-east-1 on-demand, May 2026.
-- **Host cost only.** If you run the paid Marketplace listing, its software fee is separate (the free OSS image has none) — see the next table, and plug your real numbers into `s4 estimate`.
+- **Host cost only.** If you run the paid Marketplace listing, its software fee is separate (the free OSS image has none) — use `s4 estimate` to project how many GB you would save, then apply the next table.
 
 ### Which Marketplace option?
 
@@ -77,7 +77,7 @@ storage it saves ($0.023/GB-month, us-east-1 first 50 TB). List prices on
 | Option | Software fee | Pays for itself when |
 |---|---|---|
 | **[Metered Savings](https://aws.amazon.com/marketplace/pp/prodview-5aknpgmyjedc6)** | $0.00001 per GiB currently saved, per hour (≈ $0.0073 per GiB per month) | From the first GiB saved — the fee is ≈ ⅓ of the saving, so you keep ≈ ⅔ |
-| **[Container](https://aws.amazon.com/marketplace/pp/prodview-kwpxxoeciis7e)** | $0.10 per pod-hour (≈ $73/month per pod) | Saved bytes × $0.023 > $73/month, i.e. **≈ 3.2 TB saved** per pod (≈ 4.5 TB of original data at 70% saved) |
+| **[Container](https://aws.amazon.com/marketplace/pp/prodview-kwpxxoeciis7e)** | $0.10 per pod-hour (≈ $73/month per pod) | Saved GB × $0.023 > $73/month, i.e. **≈ 3.2 TB saved** per pod (≈ 4.5 TB of original data at 70% saved) |
 | **[CPU AMI](https://aws.amazon.com/marketplace/pp/prodview-jp3qzjuvxt4i6)** | $0.05 per instance-hour (≈ $36.50/month) plus the EC2 instance | ≈ 1.6 TB saved for the software fee alone (≈ 2.3 TB of original data at 70% saved) |
 
 Container and Metered cost the same at $0.10 ÷ $0.00001 = **10,000 GiB
@@ -88,7 +88,7 @@ replica, use Container. Metered bills the stock of storage currently saved
 replica and a persistent ledger volume** — details in
 [docs/marketplace/metering.md](docs/marketplace/metering.md).
 
-Full methodology + the `s4 estimate` pre-deployment simulator: **[docs/savings.md](docs/savings.md)**.
+Storage-savings methodology + the `s4 estimate` pre-deployment simulator (storage only; host and software fees are not included): **[docs/savings.md](docs/savings.md)**.
 
 > If this table matches your bill, point one test prefix at the **[Metered Savings listing](https://aws.amazon.com/marketplace/pp/prodview-5aknpgmyjedc6)** — there is no software fee until S4 actually saves bytes (your compute still costs).
 
