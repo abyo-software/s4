@@ -12,7 +12,9 @@
 #
 # nvCOMP redist tarball is downloaded at build time from
 # developer.download.nvidia.com (NVIDIA Software License Agreement applies —
-# building / pulling this image implies acceptance for the user).
+# building / pulling this image implies acceptance for the user). The runtime
+# image bundles libnvcomp.so* plus nvCOMP's LICENSE and NOTICE under
+# /usr/share/doc/s4/nvcomp/.
 
 # ---- nvcomp downloader ----
 FROM debian:bookworm-slim AS nvcomp-fetch
@@ -57,6 +59,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=nvcomp-fetch /opt/nvcomp/lib/libnvcomp.so* /usr/local/lib/
+# The image redistributes NVIDIA's libnvcomp; its license and third-party
+# notices travel with it (NVIDIA Software License Agreement, archive NOTICE).
+COPY --from=nvcomp-fetch /opt/nvcomp/LICENSE /usr/share/doc/s4/nvcomp/LICENSE
+COPY --from=nvcomp-fetch /opt/nvcomp/NOTICE /usr/share/doc/s4/nvcomp/NOTICE
 COPY --from=builder /usr/src/s4/target/release/s4 /usr/local/bin/s4
 COPY LICENSE NOTICE docs/THIRD_PARTY_LICENSES.html /usr/share/doc/s4/
 RUN ldconfig

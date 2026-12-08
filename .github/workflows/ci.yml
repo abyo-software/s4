@@ -106,6 +106,18 @@ jobs:
           cargo audit \
             --ignore RUSTSEC-2025-0134
 
+  # The container images ship docs/THIRD_PARTY_LICENSES.html; keep it in
+  # step with Cargo.lock (GPU feature superset, so it covers both images).
+  third-party-licenses:
+    name: third-party licenses up to date
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - name: install cargo-about
+        run: cargo install cargo-about --locked --version "^0.9"
+      - run: scripts/check-third-party-licenses.sh
+
   # The MinIO image is set in crates/s4-server/tests/common/mod.rs
   # (`pgsty/minio`, a community build of MinIO: the official
   # `minio/minio` / `quay.io/minio/minio` images are no longer

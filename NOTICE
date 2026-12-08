@@ -30,17 +30,22 @@ Each component remains under its own license:
    - Purpose: S3-compatible HTTP service framework
 
 3. NVIDIA nvCOMP SDK (optional, when built with `--features nvcomp-gpu`)
-   - License: NVIDIA Software License Agreement (proprietary, NOT redistributed
-     by S4 — users must obtain from NVIDIA Developer)
+   - License: NVIDIA Software License Agreement (proprietary; not covered
+     by S4's Apache-2.0 license)
    - Purpose: GPU-accelerated compression codecs (zstd, Bitcomp, gANS)
-   - Distribution: BYO (bring-your-own) — set NVCOMP_HOME environment variable
-     pointing to extracted nvCOMP redist tarball at build time. S4 binaries
-     and Docker images do NOT bundle libnvcomp.
+   - Distribution: source builds are BYO (bring-your-own) — set NVCOMP_HOME
+     to an extracted nvCOMP redist tarball at build time. S4 release
+     binaries and the CPU Docker image do NOT bundle libnvcomp. The GPU
+     Docker image (Dockerfile.gpu, ghcr.io/abyo-software/s4:<version>-gpu)
+     DOES bundle libnvcomp.so* from NVIDIA's redist archive, together with
+     that archive's LICENSE and NOTICE under /usr/share/doc/s4/nvcomp/;
+     nvCOMP in that image remains under NVIDIA's license.
 
 4. Rust crates from the Rust ecosystem
-   - All under permissive licenses (MIT / Apache-2.0 / BSD)
-   - See `Cargo.lock` for the full list and `cargo tree --format "{p} {l}"` to
-     audit licenses
+   - Under the licenses accepted in about.toml (MIT, Apache-2.0, BSD, ISC,
+     Zlib, MPL-2.0, CDLA-Permissive-2.0 and others)
+   - Full texts: docs/THIRD_PARTY_LICENSES.html (shipped in the container
+     images at /usr/share/doc/s4/THIRD_PARTY_LICENSES.html)
 
 ================================================================================
 Trademark notice
