@@ -25,6 +25,10 @@ Submitting is a separate, deliberate step.
   # output as --previous plus --from-version <title> (and, for AMIs,
   # --access-role-arn <ingestion role>, optionally --architecture-diagram <url>)
 
+  # replace the CloudFormation option's architecture diagram on a live version
+  # (UpdateDeliveryOptions; every other field is copied from describe-entity)
+  changeset.py ami-update-diagram --entity entity.json --from-version 0.1.0-ql       --access-role-arn <ingestion role> --architecture-diagram https://.../new.png
+
   # restrict: entity = describe-entity output; versions matched by title
   changeset.py restrict --entity entity.json --versions 1.4.1,1.5.0,1.5.1,1.5.2
 """
@@ -236,6 +240,32 @@ def ami_add(a: argparse.Namespace) -> list:
     return [{"ChangeType": "AddDeliveryOptions", "Entity": entity_ref(entity), "DetailsDocument": new}]
 
 
+def ami_update_diagram(a: argparse.Namespace) -> list:
+    with open(a.entity, encoding="utf-8") as f:
+        ent = json.load(f)
+    details = ent.get("DetailsDocument") or json.loads(ent["Details"])
+    ver = next((v for v in details.get("Versions", []) if v.get("VersionTitle") == a.from_version), None)
+    if ver is None:
+        sys.exit(f"version {a.from_version!r} not found")
+    cfn = [o for o in ver["DeliveryOptions"] if o["Type"] == "CloudFormationTemplate"]
+    if len(cfn) != 1:
+        sys.exit(f"expected one CloudFormation option on {a.from_version}, found {len(cfn)}")
+    a.previous = a.entity
+    entity, doc = entity_version_as_add(ent, "AmiProduct", a)
+    opt = next(o for o in doc["DeliveryOptions"]
+               if "DeploymentTemplateDeliveryOptionDetails" in o["Details"])
+    det = opt["Details"]["DeploymentTemplateDeliveryOptionDetails"]
+    # UpdateDeliveryOptions rejects Template / TemplateSources (the template
+    # cannot change on an existing option); everything else is sent as is.
+    det.pop("Template", None)
+    det.pop("TemplateSources", None)
+    return [{
+        "ChangeType": "UpdateDeliveryOptions",
+        "Entity": entity,
+        "DetailsDocument": {"DeliveryOptions": [{"Id": cfn[0]["Id"], "Details": opt["Details"]}]},
+    }]
+
+
 def restrict(a: argparse.Namespace) -> list:
     with open(a.entity, encoding="utf-8") as f:
         ent = json.load(f)
@@ -287,11 +317,17 @@ def main() -> None:
     m.add_argument("--from-version", help="with a describe-entity --previous: VersionTitle to copy")
     m.add_argument("--access-role-arn", help="AMI ingestion role (needed with a describe-entity --previous)")
     m.add_argument("--architecture-diagram", help="CloudFormation option diagram URL (default: previous)")
+    u = sub.add_parser("ami-update-diagram")
+    u.add_argument("--entity", required=True)
+    u.add_argument("--from-version", required=True)
+    u.add_argument("--access-role-arn", required=True)
+    u.add_argument("--architecture-diagram", required=True)
     r = sub.add_parser("restrict")
     r.add_argument("--entity", required=True)
     r.add_argument("--versions", required=True)
     a = p.parse_args()
-    out = {"container-add": container_add, "ami-add": ami_add, "restrict": restrict}[a.cmd](a)
+    out = {"container-add": container_add, "ami-add": ami_add,
+           "ami-update-diagram": ami_update_diagram, "restrict": restrict}[a.cmd](a)
     json.dump(out, sys.stdout, indent=2, ensure_ascii=True)
     sys.stdout.write("\n")
 
