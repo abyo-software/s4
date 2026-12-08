@@ -250,7 +250,7 @@ fn url_encode_b64(s: &str) -> String {
 
 fn http_date_now() -> String {
     let t = time::OffsetDateTime::now_utc();
-    let fmt = time::format_description::parse(
+    let fmt = time::format_description::parse_borrowed::<1>(
         "[weekday repr:short], [day] [month repr:short] [year] [hour]:[minute]:[second] GMT",
     )
     .unwrap();

@@ -23,7 +23,7 @@ members = [
 [workspace.package]
 version = "1.5.3"
 edition = "2024"
-rust-version = "1.92"
+rust-version = "1.94.1"
 license = "Apache-2.0"
 authors = ["abyo software 合同会社", "masumi-ryugo <abyo.software@gmail.com>"]
 repository = "https://github.com/abyo-software/s4"
@@ -84,8 +84,8 @@ bolero = "0.13"
 # read a Parquet object and re-encode its column chunks to zstd, keeping the
 # output natively readable by pyarrow / Spark / Trino / DuckDB. Pulls the Arrow
 # tree, so it stays optional and off by default.
-parquet = { version = "55", default-features = false, features = ["arrow", "zstd", "snap", "lz4", "brotli", "flate2"] }
-arrow = { version = "55", default-features = false, features = ["prettyprint"] }
+parquet = { version = "60.2", default-features = false, features = ["arrow", "zstd", "snap", "lz4", "brotli", "flate2-rust_backend"] }
+arrow = { version = "60.2", default-features = false, features = ["prettyprint"] }
 
 [workspace.lints.rust]
 unsafe_code = "deny"

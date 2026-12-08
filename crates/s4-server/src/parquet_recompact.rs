@@ -295,7 +295,7 @@ where
         .set_compression(Compression::ZSTD(ZstdLevel::try_new(zstd_level)?))
         .set_key_value_metadata(if kv.is_empty() { None } else { Some(kv) })
         // very large cap so a flush() (not the size cap) decides boundaries
-        .set_max_row_group_size(usize::MAX)
+        .set_max_row_group_row_count(Some(usize::MAX))
         .build();
     let mut writer = ArrowWriter::try_new(sink, schema, Some(props))?;
     let mut rows = 0usize;
@@ -1201,7 +1201,7 @@ mod tests {
     fn write_parquet(batch: &RecordBatch, codec: Compression, rg_size: usize) -> Bytes {
         let props = WriterProperties::builder()
             .set_compression(codec)
-            .set_max_row_group_size(rg_size)
+            .set_max_row_group_row_count(Some(rg_size))
             .build();
         let mut buf = Vec::new();
         let mut w = ArrowWriter::try_new(&mut buf, batch.schema(), Some(props)).unwrap();

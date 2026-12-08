@@ -1186,7 +1186,7 @@ mod sigv4a_gate_tests {
     use http_body_util::BodyExt;
     use p256::ecdsa::SigningKey;
     use p256::ecdsa::signature::Signer;
-    use rand::rngs::OsRng;
+    use p256::elliptic_curve::Generate;
 
     use crate::service::SigV4aGate;
     use crate::sigv4a::{REGION_SET_HEADER, SigV4aCredentialStore};
@@ -1229,7 +1229,7 @@ mod sigv4a_gate_tests {
         path: &str,
         region_set: &str,
     ) -> (Request<()>, p256::ecdsa::VerifyingKey) {
-        let signing = SigningKey::random(&mut OsRng);
+        let signing = SigningKey::generate();
         let verifying = p256::ecdsa::VerifyingKey::from(&signing);
         let signed_headers_list = [
             "host",
@@ -1331,10 +1331,7 @@ mod sigv4a_gate_tests {
     #[test]
     fn no_sigv4a_prefix_returns_none() {
         // Plain SigV4 (HMAC-SHA256) request — gate must defer to s3s.
-        let (_, vk) = (
-            (),
-            p256::ecdsa::VerifyingKey::from(&SigningKey::random(&mut OsRng)),
-        );
+        let (_, vk) = ((), p256::ecdsa::VerifyingKey::from(&SigningKey::generate()));
         let gate = make_gate_with("AKIAOK", vk);
         let r = req(
             Method::GET,
@@ -1450,7 +1447,7 @@ mod sigv4a_gate_tests {
         // different access-key-id → InvalidAccessKeyId.
         let (r, _vk_unused) =
             make_signed_request("AKIAOK", Method::GET, "/bucket/key", "us-east-1");
-        let other_signing = SigningKey::random(&mut OsRng);
+        let other_signing = SigningKey::generate();
         let other_vk = p256::ecdsa::VerifyingKey::from(&other_signing);
         let gate = make_gate_with("AKIASOMEONEELSE", other_vk);
         let result = try_sigv4a_verify_at(&r, Some(&gate), "us-east-1", fixture_now())
@@ -1471,7 +1468,7 @@ mod sigv4a_gate_tests {
         // before swapping the algorithm string. `detect` flags this as
         // SigV4a-shaped but we cannot verify without a parseable
         // Authorization → fail closed (SignatureDoesNotMatch).
-        let signing = SigningKey::random(&mut OsRng);
+        let signing = SigningKey::generate();
         let vk = p256::ecdsa::VerifyingKey::from(&signing);
         let gate = make_gate_with("AKIAOK", vk);
         let r = req(
@@ -1632,7 +1629,7 @@ mod sigv4a_gate_tests {
     /// (not silently authenticate against the first value).
     #[tokio::test]
     async fn sigv4a_pre_route_rejects_duplicate_signed_header() {
-        let signing = SigningKey::random(&mut OsRng);
+        let signing = SigningKey::generate();
         let vk = p256::ecdsa::VerifyingKey::from(&signing);
         let gate = make_gate_with("AKIAOK", vk);
         // Authorization header lists x-amz-date in SignedHeaders —

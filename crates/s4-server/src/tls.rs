@@ -76,6 +76,12 @@ pub fn load_tls_config_tls13_only(
 
 /// Installs the `ring` crypto provider as the process-wide default. rustls
 /// 0.23+ requires this before any `ServerConfig::builder()` call. Idempotent.
+///
+/// rustls 0.23.48 deprecates the ring provider because it lacks the hybrid
+/// post-quantum key exchange that the aws-lc-rs provider has. Moving to
+/// aws-lc-rs is tracked separately (it changes the build dependencies of
+/// every published artifact); until then ring stays, deliberately.
+#[allow(deprecated)]
 pub fn install_default_crypto_provider() {
     let _ = tokio_rustls::rustls::crypto::ring::default_provider().install_default();
 }

@@ -108,8 +108,8 @@ md-5 = "0.10"
 # Used only for verifying SigV4a-signed S3 requests; key issuance / signing
 # is out of scope (operators load PEM-encoded P-256 public keys via
 # `--sigv4a-credentials <DIR>`).
-p256 = { version = "0.13", features = ["ecdsa", "std", "pem", "pkcs8"] }
-ecdsa = "0.16"
+p256 = { version = "0.14", features = ["ecdsa", "std", "pem", "pkcs8", "getrandom"] }
+ecdsa = "0.17"
 # v0.5 #34: versioning state machine — UUIDv4 version-id 採番 (`uuid`) と、
 # in-memory snapshot を `to_json` / `from_json` する serde 系 timestamp
 # (`chrono` の `clock` + `serde` features 限定) のため。

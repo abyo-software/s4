@@ -737,7 +737,7 @@ mod tests {
 
     use p256::ecdsa::SigningKey;
     use p256::ecdsa::signature::Signer;
-    use rand::rngs::OsRng;
+    use p256::elliptic_curve::Generate;
 
     fn lower_hex(bytes: &[u8]) -> String {
         let mut s = String::with_capacity(bytes.len() * 2);
@@ -873,7 +873,7 @@ mod tests {
     /// `verify` API including the region-set check.
     #[test]
     fn ecdsa_p256_sign_then_verify_ok() {
-        let signing_key = SigningKey::random(&mut OsRng);
+        let signing_key = SigningKey::generate();
         let verifying_key = VerifyingKey::from(&signing_key);
         let canonical = b"AWS4-ECDSA-P256-SHA256\n20260513T120000Z\n\
                           20260513/s3/aws4_request\n\
@@ -893,7 +893,7 @@ mod tests {
 
     #[test]
     fn ecdsa_p256_verify_wildcard_region() {
-        let signing_key = SigningKey::random(&mut OsRng);
+        let signing_key = SigningKey::generate();
         let verifying_key = VerifyingKey::from(&signing_key);
         let canonical = b"canonical-request-bytes";
         let sig: Signature = signing_key.sign(canonical);
@@ -910,7 +910,7 @@ mod tests {
 
     #[test]
     fn ecdsa_p256_verify_region_mismatch() {
-        let signing_key = SigningKey::random(&mut OsRng);
+        let signing_key = SigningKey::generate();
         let verifying_key = VerifyingKey::from(&signing_key);
         let canonical = b"canonical";
         let sig: Signature = signing_key.sign(canonical);
@@ -931,7 +931,7 @@ mod tests {
     /// supposed to give us.
     #[test]
     fn ecdsa_p256_verify_tamper_one_byte_fails() {
-        let signing_key = SigningKey::random(&mut OsRng);
+        let signing_key = SigningKey::generate();
         let verifying_key = VerifyingKey::from(&signing_key);
         let canonical = b"canonical-request-bytes-original";
         let sig: Signature = signing_key.sign(canonical);
@@ -953,7 +953,7 @@ mod tests {
 
     #[test]
     fn ecdsa_p256_verify_malformed_signature() {
-        let signing_key = SigningKey::random(&mut OsRng);
+        let signing_key = SigningKey::generate();
         let verifying_key = VerifyingKey::from(&signing_key);
         let err = verify(
             &CanonicalRequest::new(b"x"),
@@ -976,7 +976,7 @@ mod tests {
 
     #[test]
     fn credential_store_from_map_lookup() {
-        let signing = SigningKey::random(&mut OsRng);
+        let signing = SigningKey::generate();
         let verifying = VerifyingKey::from(&signing);
         let mut m = HashMap::new();
         m.insert("AKIATEST".to_owned(), verifying);
@@ -995,7 +995,7 @@ mod tests {
         let dir = tempfile::tempdir().expect("tmp");
         // Write two PEM keys + one .txt that should be ignored.
         for id in ["AKIA1", "AKIA2"] {
-            let signing = SigningKey::random(&mut OsRng);
+            let signing = SigningKey::generate();
             let verifying = VerifyingKey::from(&signing);
             let pem = verifying
                 .to_public_key_pem(p256::pkcs8::LineEnding::LF)
@@ -1024,7 +1024,7 @@ mod tests {
     /// authorization header, parses it back out, and verifies.
     #[test]
     fn parse_then_verify_round_trip() {
-        let signing = SigningKey::random(&mut OsRng);
+        let signing = SigningKey::generate();
         let verifying = VerifyingKey::from(&signing);
         let canonical = b"GET\n/bucket/key\n\nhost:s3.amazonaws.com\n\nhost\nUNSIGNED-PAYLOAD";
         let sig: Signature = signing.sign(canonical);
@@ -1069,7 +1069,7 @@ mod tests {
         x_amz_date: &str,
         scope_date: &str,
     ) -> (SigV4aAuth, HashMap<String, String>, Vec<u8>, VerifyingKey) {
-        let signing = SigningKey::random(&mut OsRng);
+        let signing = SigningKey::generate();
         let verifying = VerifyingKey::from(&signing);
         // v0.8.16 F-4: include `x-amz-content-sha256` in the
         // SignedHeaders list and the headers map so the new
@@ -1253,7 +1253,7 @@ mod tests {
     #[test]
     fn sigv4a_rejects_x_amz_date_not_in_signed_headers() {
         // Build an auth header whose SignedHeaders only lists `host`.
-        let signing = SigningKey::random(&mut OsRng);
+        let signing = SigningKey::generate();
         let verifying = VerifyingKey::from(&signing);
         let canonical = b"x".to_vec();
         let sig: Signature = signing.sign(&canonical);

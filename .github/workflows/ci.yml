@@ -107,9 +107,7 @@ jobs:
         # docs/security/cargo-audit-ignores.md.
         run: |
           cargo audit \
-            --ignore RUSTSEC-2025-0134 \
-            --ignore RUSTSEC-2026-0387 \
-            --ignore RUSTSEC-2026-0435
+            --ignore RUSTSEC-2025-0134
 
   # The MinIO image is set in crates/s4-server/tests/common/mod.rs
   # (`pgsty/minio`, a community build of MinIO: the official

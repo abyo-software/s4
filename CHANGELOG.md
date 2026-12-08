@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- Dependency advisories cleared; `cargo audit` reports no vulnerabilities.
+  RUSTSEC-2026-0387 (`crypto-bigint` timing variability, reached through
+  the AWS SDK's SigV4a signer and S4's own SigV4a verifier) and
+  RUSTSEC-2026-0435 (`thrift` unbounded allocation, `parquet-recompact`
+  feature only) are no longer ignored in CI. Also clears the unsound
+  warnings RUSTSEC-2026-0442 (`arrow-data`), RUSTSEC-2026-0595
+  (`parquet`) and RUSTSEC-2026-0253 (`lru`).
+
+### Changed
+
+- **MSRV is now Rust 1.94.1** (was 1.92), required by the current AWS SDK
+  crates.
+- Vendored `s3s` uses the stable RustCrypto releases (`hmac` 0.13,
+  `sha1` / `sha2` / `md-5` 0.11) instead of pinned release candidates.
+- `p256` 0.14 / `ecdsa` 0.17 for SigV4a verification; `parquet` / `arrow`
+  60.2 for `parquet-recompact`; AWS SDK crates updated (`aws-sigv4` 1.6,
+  `aws-sdk-s3` 1.163).
+
 ## [1.5.3] - 2026-12-08
 
 **Security release.** Upgrade every 1.4.1 – 1.5.2 deployment. This

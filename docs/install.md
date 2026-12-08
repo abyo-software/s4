@@ -10,7 +10,7 @@ s4-codec decode stored-object.s4f2 -o original.bin       # decode without any ga
 ```
 
 **Caveats** (v0.8.8, #98):
-- Requires Rust 1.92+ (`rustup update stable` first).
+- Requires Rust 1.94.1+ (`rustup update stable` first).
 - The default `cargo install` builds **CPU codecs only**. GPU codecs
   (`nvcomp-zstd` / `Bitcomp` / `GDeflate`) require `cargo install s4-server
   --features nvcomp-gpu`, which needs the CUDA toolchain and `NVCOMP_HOME`
