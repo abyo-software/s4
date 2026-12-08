@@ -1,0 +1,24 @@
+S4 deploys on Amazon EKS via the provided Helm chart. Since S4 1.5.3 (GHSA-wqj5-2f9g-wm79) every client request must be signed with a client key pair that you create first - the pod does not start without it.
+
+1. Create the client credentials Secret in the namespace you will install into, BEFORE installing the chart. Choose any access key id and a secret of at least 16 characters (for example: openssl rand -hex 24). These are the keys your S3 clients sign with; they are not IAM keys and are separate from the AWS credentials S4 uses to reach your bucket.
+
+   kubectl create namespace s4
+   kubectl -n s4 create secret generic s4-client-credentials --from-literal=accessKeyId=<your-access-key-id> --from-literal=secretAccessKey=<your-secret-key>
+
+   The chart reads this Secret through auth.existingSecret (default in this listing: s4-client-credentials, keys accessKeyId and secretAccessKey). To use a different Secret name, override auth.existingSecret at install time.
+
+2. Subscribe, then follow the AWS Marketplace launch steps for this product to install the Helm chart on your EKS cluster in the same namespace.
+
+3. Metered billing is automatic. The chart carries the Marketplace product code and runs under the service account AWS Marketplace provisions with the aws-marketplace:MeterUsage permission. S4 confirms entitlement at startup (the container exits if the pod is not entitled) and then reports one metered pod-hour every hour to the AWS Marketplace Metering Service.
+
+4. Set your S3 backend endpoint at install time. Override backend.endpointUrl, for example https://s3.us-east-1.amazonaws.com - use the regional S3 endpoint for the bucket you put behind S4. The service account also needs S3 access to that bucket (IRSA or EKS Pod Identity).
+
+5. Point your S3 clients (boto3, aws-sdk, Spark, Trino, DuckDB, or anything S3) at the S4 service endpoint and configure them with the access key id and secret from step 1 (for example AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY). Requests signed with any other key are rejected with AccessDenied / SignatureDoesNotMatch.
+
+Upgrading from 1.5.2 or earlier: create the Secret from step 1 first, then upgrade, then switch your clients to the new key pair. Rotate keys by updating the Secret and restarting the pods (kubectl -n s4 rollout restart deployment).
+
+6. Billing is per pod per hour through your AWS bill. EKS infrastructure costs are separate and billed by AWS as usual.
+
+Security advisory: https://github.com/abyo-software/s4/security/advisories/GHSA-wqj5-2f9g-wm79
+Documentation: https://github.com/abyo-software/s4#readme
+Operations runbook: https://github.com/abyo-software/s4/blob/main/docs/ops/runbook.md

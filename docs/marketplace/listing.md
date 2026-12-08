@@ -24,6 +24,20 @@ Status (verified 2026-06-23 via Marketplace Catalog API, seller account
   for `ContainerProduct@1.0`, so it can only be purged by AWS
   Marketplace Support.
 
+**1.5.3 security release (GHSA-wqj5-2f9g-wm79), 2026-12-08 - prepared,
+not yet submitted.** 1.5.3 requires client credentials at startup, so
+each listing needs new usage instructions, not just a new image. Tooling
+and copy for the update live in `infra/marketplace/` (container mirror +
+chart variant script, change-set generator, ASCII-clean release notes and
+usage instructions) and `infra/ami/` (AMI build script, systemd units,
+first-boot credential helper, operator README). The Quick Launch templates
+in `infra/cloudformation/` gained required NoEcho `S4AccessKeyId` /
+`S4SecretAccessKey` parameters and only work with AMIs built from
+`infra/ami/`. Update the status lines above once the change sets are
+accepted. Versions 1.4.1 - 1.5.2 are affected; 1.4.0 and earlier are not.
+The Metered Savings product (`prod-w2k57p6nnnoq4`, see metering.md) must
+be checked as well if it ever received a 1.5.x delivery option.
+
 All claims below are grep-verified against the README / code at the
 commit that last touched this file. Do not add numbers that are not
 measured in the repo.
@@ -136,6 +150,11 @@ are both Public/live as of 2026-06-23):
 
 Per-release update (each new s4 vX.Y.Z):
 
+Steps 1-2 are scripted in `infra/marketplace/container-release.sh`,
+step 3/3b in `infra/ami/build-on-instance.sh` (run on the build
+instance), and the change sets for steps 4-5 are generated from the
+previous accepted change set by `infra/marketplace/changeset.py`.
+
 1. Marketplace ECR push of `s4:<X.Y.Z>-1` (clean multi-arch, attestation
    excluded via `imagetools create` on the per-platform manifest digests
    from `docker manifest inspect ghcr.io/abyo-software/s4:<X.Y.Z>`).
@@ -143,7 +162,8 @@ Per-release update (each new s4 vX.Y.Z):
    `image.repository` / `image.tag` to marketplace ECR, set
    `backend.endpointUrl` default so `helm template` renders cleanly,
    `serviceAccount.create=false`, `marketplace.productCode` +
-   `marketplace.usageDimension=PID1`) and `helm push` to
+   `marketplace.usageDimension=PID1`, and since 1.5.3
+   `auth.existingSecret=s4-client-credentials`) and `helm push` to
    `oci://<marketplace-ecr>/abyo-software` as `s4-helm:<chart-version>`.
 3. GPU AMI: launch a CPU `t3.large` from the latest DL Base GPU AMI
    (`/aws/service/deeplearning/ami/x86_64/base-oss-nvidia-driver-gpu-amazon-linux-2023/latest/ami-id`),
