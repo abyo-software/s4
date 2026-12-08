@@ -27,11 +27,11 @@ changes is the endpoint URL.
 - **Range GET for framed objects** — sidecar-indexed byte ranges serve Parquet/ORC readers; some SSE / multipart-SSE modes use a buffered fallback.
 
 > ☁️ **Run it on AWS Marketplace — AWS-billed, no app changes:**
-> **▶ [Container on EKS / ECS / Fargate](https://aws.amazon.com/marketplace/pp/prodview-kwpxxoeciis7e)** — hourly per pod; runs on any small CPU node; the default path for most workloads.
-> &nbsp;·&nbsp; **[Metered Savings edition](https://aws.amazon.com/marketplace/pp/prodview-5aknpgmyjedc6)** — pay per GB actually saved instead of per pod-hour (~⅓ of the avoided S3 Standard cost; saving nothing costs nothing).
-> &nbsp;·&nbsp; **[GPU AMI on EC2 (g4dn / g5 / g6 / g6e)](https://aws.amazon.com/marketplace/pp/prodview-yvesl7lunql6i)** — for integer/columnar data at high throughput.
+> **▶ [Metered Savings edition](https://aws.amazon.com/marketplace/pp/prodview-5aknpgmyjedc6)** — **you pay only for bytes S4 actually saved** (about ⅓ of the S3 Standard cost it avoids; saving nothing costs nothing). The lowest-risk way to start, at any data size.
+> &nbsp;·&nbsp; **[Container on EKS / ECS / Fargate](https://aws.amazon.com/marketplace/pp/prodview-kwpxxoeciis7e)** — flat hourly fee per pod; cheaper than Metered once you compress several TB.
+> &nbsp;·&nbsp; **[CPU AMI on EC2](https://aws.amazon.com/marketplace/pp/prodview-jp3qzjuvxt4i6)** — self-contained instance, flat hourly fee; no Kubernetes needed.
 >
-> The open-source build is free for local testing; Marketplace adds AWS procurement, billing, and the supported commercial path.
+> The open-source build is free for local testing; Marketplace adds AWS procurement, billing, and the supported commercial path. [Which one fits?](#which-marketplace-option)
 
 ## Why teams use S4
 
@@ -66,11 +66,26 @@ sooner than a GPU-first framing suggests:
 - **Storage bytes only.** PUT/GET request count and egress are unchanged (GET serves the decompressed payload).
 - **Instance sizing tracks traffic, not your S3 bill** — a burstable t-series box suits low/spiky request rates; move to Graviton `c7g` as throughput climbs.
 - **Start on CPU.** Reach for the GPU AMI only when your data is integer/columnar (`nvcomp-bitcomp` hits **>10×** vs zstd's ~2×) *and* ingest is high enough to keep a GPU busy. EC2 prices: us-east-1 on-demand, May 2026.
-- **Host cost only.** If you run the paid Marketplace listing, its software fee is separate (the free OSS image has none) — plug your real numbers into `s4 estimate`.
+- **Host cost only.** If you run the paid Marketplace listing, its software fee is separate (the free OSS image has none) — see the next table, and plug your real numbers into `s4 estimate`.
+
+### Which Marketplace option?
+
+The software fee on top of the host cost above, against the S3 Standard
+storage it saves ($0.023/GB-month, us-east-1 first 50 TB). List prices on
+2026-12-08; check the listing for your region.
+
+| Option | Software fee | Pays for itself when |
+|---|---|---|
+| **[Metered Savings](https://aws.amazon.com/marketplace/pp/prodview-5aknpgmyjedc6)** | $0.00001 per GB saved per hour (≈ $0.0073 per GB saved per month) | From the first GB saved — the fee is ≈ ⅓ of the saving, so you keep ≈ ⅔ |
+| **[Container](https://aws.amazon.com/marketplace/pp/prodview-kwpxxoeciis7e)** | $0.10 per pod-hour (≈ $73/month per pod) | Saved bytes × $0.023 > $73/month, i.e. **≈ 3.2 TB saved** per pod (≈ 4.5 TB of original data at 70% saved) |
+| **[CPU AMI](https://aws.amazon.com/marketplace/pp/prodview-jp3qzjuvxt4i6)** | $0.05 per instance-hour (≈ $36.50/month) plus the EC2 instance | ≈ 1.6 TB saved for the software fee alone (≈ 2.3 TB of original data at 70% saved) |
+
+Rule of thumb: start on **Metered** while you measure; move a large, steady
+fleet to **Container** once `s4 savings` shows well over ~3 TB saved per pod.
 
 Full methodology + the `s4 estimate` pre-deployment simulator: **[docs/savings.md](docs/savings.md)**.
 
-> If this table matches your bill, point one test prefix at the **[Container listing](https://aws.amazon.com/marketplace/pp/prodview-kwpxxoeciis7e)** on a small CPU node — or the **[GPU AMI](https://aws.amazon.com/marketplace/pp/prodview-yvesl7lunql6i)** if your data is integer/columnar.
+> If this table matches your bill, point one test prefix at the **[Metered Savings listing](https://aws.amazon.com/marketplace/pp/prodview-5aknpgmyjedc6)** — you pay nothing until S4 actually saves bytes.
 
 ## Proof
 
@@ -121,7 +136,7 @@ Honest list of workloads where S4 doesn't pay off — it's better to know now:
 - **Regulated workloads needing SOC2 / ISO 27001 / FedRAMP evidence today** — those reports don't exist yet; wait until they do.
 - **Irreplaceable data, or a first production rollout** — there's no public production reference yet, so start on a replicated, versioned test prefix and keep backend-native recovery enabled.
 
-> If your workload is compressible, object-sized, and not latency-critical, S4 is built for it. Start with the **[container listing](https://aws.amazon.com/marketplace/pp/prodview-kwpxxoeciis7e)** on a small CPU node — or the **[GPU AMI](https://aws.amazon.com/marketplace/pp/prodview-yvesl7lunql6i)** for high-throughput integer/columnar data — and point one test prefix at the gateway first.
+> If your workload is compressible, object-sized, and not latency-critical, S4 is built for it. Start with the **[Metered Savings listing](https://aws.amazon.com/marketplace/pp/prodview-5aknpgmyjedc6)** (or the **[container listing](https://aws.amazon.com/marketplace/pp/prodview-kwpxxoeciis7e)** for a large, steady fleet) and point one test prefix at the gateway first.
 
 ## Try it locally (60 seconds, CPU-only)
 
@@ -161,7 +176,8 @@ Other install paths — cargo, pip, WASM, build-from-source: **[docs/install.md]
 ## Deploy
 
 - **Container (EKS / ECS / Fargate)** — published image + Helm chart, runs on any CPU node, AWS-billed **per pod-hour** → **[Marketplace listing](https://aws.amazon.com/marketplace/pp/prodview-kwpxxoeciis7e)**. Same binary as the free `ghcr.io` image; metering is opt-in via `--marketplace-product-code` (+ `--marketplace-usage-dimension` for custom-dimension products, see [how it works](docs/marketplace/metering.md)). Marketplace pods need an entitlement + `aws-marketplace:MeterUsage` and **fail closed at boot** if not entitled.
-- **EC2 GPU AMI** — self-contained Amazon Linux 2023 image (NVIDIA drivers + S4 preinstalled), AWS-billed **per instance-hour** on g4dn / g5 / g6 / g6e; for integer/columnar data at high throughput. Launch, point your S3 clients at it, done → **[Marketplace listing](https://aws.amazon.com/marketplace/pp/prodview-yvesl7lunql6i)**.
+- **Metered Savings (EKS / ECS / Fargate)** — same container, AWS-billed **per GB saved** instead of per pod-hour → **[Marketplace listing](https://aws.amazon.com/marketplace/pp/prodview-5aknpgmyjedc6)**. Best while you are still measuring, or for data that compresses unevenly.
+- **EC2 CPU AMI** — self-contained Amazon Linux 2023 image with S4 preinstalled, AWS-billed **per instance-hour** on t3 / t3a / m6i / m7i / c6i / c7i. Launch, point your S3 clients at it, done → **[Marketplace listing](https://aws.amazon.com/marketplace/pp/prodview-jp3qzjuvxt4i6)**. For high-throughput integer/columnar data, run the GPU (nvCOMP) build yourself: [docs/gpu.md](docs/gpu.md).
 - **Self-managed Kubernetes** — `ghcr.io/abyo-software/s4` image + Helm chart: **[docs/deployment.md](docs/deployment.md)**.
 
 ## Operate
@@ -209,7 +225,7 @@ catalog at **[abyo software on AWS Marketplace](https://aws.amazon.com/marketpla
 
 | Product | What it does |
 |---|---|
-| **S4 — Squished S3** | This project: transparent GPU/CPU S3 compression gateway. → [Container](https://aws.amazon.com/marketplace/pp/prodview-kwpxxoeciis7e) · [GPU AMI](https://aws.amazon.com/marketplace/pp/prodview-yvesl7lunql6i) |
+| **S4 — Squished S3** | This project: transparent GPU/CPU S3 compression gateway. → [Metered Savings](https://aws.amazon.com/marketplace/pp/prodview-5aknpgmyjedc6) · [Container](https://aws.amazon.com/marketplace/pp/prodview-kwpxxoeciis7e) · [CPU AMI](https://aws.amazon.com/marketplace/pp/prodview-jp3qzjuvxt4i6) |
 | **S4 Logs** | CloudWatch Logs → S3 archiver that cuts log-storage cost. |
 | **S4 LogForge** | Realistic SIEM test-log generator — parser-verified output across 13 formats. |
 | **S4 Scan** | Amazon Athena scan-cost reducer. |
