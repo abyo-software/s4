@@ -25,11 +25,12 @@ aws-cli、Spark、Trino、DuckDB — S3 API を話すものなら何でも S4 �
 - **ロックインなし** — ゲートウェイを止めても、圧縮されたオブジェクト + S4IX サイドカーは S3 ネイティブのまま残り、Apache-2.0 の `s4-codec` CLI / `pip` / WASM でデコードできます。([フォーマット](docs/wire-format.md))
 - **フレーム化オブジェクトの Range GET** — サイドカーでインデックス化されたバイト範囲が Parquet/ORC リーダに対応します。一部の SSE / multipart-SSE モードはバッファ付きフォールバックを使用します。
 
-> ☁️ **AWS Marketplace で実行 — AWS による時間課金、アプリ変更なし:**
-> **▶ [EKS / ECS / Fargate 上のコンテナ](https://aws.amazon.com/marketplace/pp/prodview-kwpxxoeciis7e)** — 任意の小型 CPU ノードで動作。ほとんどのワークロードでのデフォルト経路。
-> &nbsp;·&nbsp; **[EC2 上の GPU AMI (g4dn / g5 / g6 / g6e)](https://aws.amazon.com/marketplace/pp/prodview-yvesl7lunql6i)** — 整数/カラムナデータを高スループットで処理する場合。
+> ☁️ **AWS Marketplace で実行 — AWS 請求、アプリ変更なし:**
+> **▶ [Metered Savings 版](https://aws.amazon.com/marketplace/pp/prodview-5aknpgmyjedc6)** — **S4 が実際に削減したバイト分だけ支払い** (回避した S3 Standard 料金の約 ⅓。削減ゼロなら料金ゼロ)。データ量を問わず、最もリスクの低い始め方です。
+> &nbsp;·&nbsp; **[EKS / ECS / Fargate 上のコンテナ](https://aws.amazon.com/marketplace/pp/prodview-kwpxxoeciis7e)** — pod ごとの定額時間課金。数 TB 以上を圧縮するなら Metered より安くなります。
+> &nbsp;·&nbsp; **[EC2 上の CPU AMI](https://aws.amazon.com/marketplace/pp/prodview-jp3qzjuvxt4i6)** — 自己完結型インスタンス、定額時間課金。Kubernetes 不要。
 >
-> オープンソースビルドはローカルテスト用に無料です。Marketplace は AWS の調達、課金、そしてサポート付きの商用経路を追加します。
+> オープンソースビルドはローカルテスト用に無料です。Marketplace は AWS の調達、課金、そしてサポート付きの商用経路を追加します。[どれを選ぶべきか](#どの-marketplace-オプションを選ぶか)
 
 ## なぜチームは S4 を使うのか
 
@@ -64,11 +65,26 @@ Parquet、混在テキスト) において 50–80% のストレージ削減の�
 - **ストレージのバイト数のみ。** PUT/GET のリクエスト数とエグレスは変わりません (GET は解凍済みのペイロードを配信します)。
 - **インスタンスのサイジングは S3 料金ではなくトラフィックに追従します** — バースト可能な t シリーズのボックスは低/スパイク的なリクエストレートに適し、スループットが上がるにつれて Graviton `c7g` へ移行します。
 - **CPU から始めてください。** GPU AMI に手を伸ばすのは、データが整数/カラムナで (`nvcomp-bitcomp` は zstd の約 2 倍に対し **>10×** に達します) *かつ* GPU を稼働させ続けられるほど取り込み量が多い場合だけです。EC2 価格: us-east-1 オンデマンド、2026 年 5 月時点。
-- **ホストコストのみ。** 有料の Marketplace リスティングを実行する場合、そのソフトウェア料金は別途発生します (無料の OSS イメージにはありません) — 実際の数値を `s4 estimate` に入れてください。
+- **ホストコストのみ。** 有料の Marketplace リスティングを実行する場合、そのソフトウェア料金は別途発生します (無料の OSS イメージにはありません) — 次の表を参照し、実際の数値を `s4 estimate` に入れてください。
+
+### どの Marketplace オプションを選ぶか
+
+上記ホストコストに加わるソフトウェア料金と、それで削減できる S3 Standard
+ストレージ ($0.023/GB-月、us-east-1 の最初の 50 TB) の比較です。
+2026-12-08 時点の定価。リージョンごとの価格はリスティングで確認してください。
+
+| オプション | ソフトウェア料金 | 元が取れる条件 |
+|---|---|---|
+| **[Metered Savings](https://aws.amazon.com/marketplace/pp/prodview-5aknpgmyjedc6)** | 削減 1 GB・1 時間あたり $0.00001 (削減 1 GB あたり月 ≈ $0.0073) | 最初の 1 GB から — 料金は削減額の ≈ ⅓ なので、≈ ⅔ が手元に残ります |
+| **[Container](https://aws.amazon.com/marketplace/pp/prodview-kwpxxoeciis7e)** | pod 時間あたり $0.10 (pod あたり月 ≈ $73) | 削減バイト × $0.023 > 月 $73、つまり pod あたり **≈ 3.2 TB 削減** (70% 削減なら元データ ≈ 4.5 TB) |
+| **[CPU AMI](https://aws.amazon.com/marketplace/pp/prodview-jp3qzjuvxt4i6)** | インスタンス時間あたり $0.05 (月 ≈ $36.50) + EC2 インスタンス代 | ソフトウェア料金分だけで ≈ 1.6 TB 削減 (70% 削減なら元データ ≈ 2.3 TB) |
+
+目安: 計測中は **Metered** から始め、`s4 savings` で pod あたり ~3 TB を大きく超える
+削減が確認できた大規模・定常フリートは **Container** に移してください。
 
 完全な算出方法 + `s4 estimate` によるデプロイ前シミュレータ: **[docs/savings.md](docs/savings.md)**。
 
-> この表があなたの料金に当てはまるなら、小型 CPU ノード上の **[コンテナリスティング](https://aws.amazon.com/marketplace/pp/prodview-kwpxxoeciis7e)** に — もしくはデータが整数/カラムナなら **[GPU AMI](https://aws.amazon.com/marketplace/pp/prodview-yvesl7lunql6i)** に — テスト用のプレフィックスを 1 つ向けてみてください。
+> この表があなたの料金に当てはまるなら、**[Metered Savings リスティング](https://aws.amazon.com/marketplace/pp/prodview-5aknpgmyjedc6)** にテスト用のプレフィックスを 1 つ向けてみてください — S4 が実際にバイトを削減するまで料金はかかりません。
 
 ## 実証
 
@@ -119,7 +135,7 @@ S4 が元を取れないワークロードを正直に列挙します — 今知
 - **SOC2 / ISO 27001 / FedRAMP の証跡が今すぐ必要な規制対象ワークロード** — それらのレポートはまだ存在しません。揃うまで待ってください。
 - **代替不可能なデータ、あるいは初めての本番ロールアウト** — まだ公開された本番リファレンスがないため、レプリケーション済み・バージョニング済みのテストプレフィックスから始め、バックエンドネイティブのリカバリを有効に保ってください。
 
-> ワークロードが圧縮可能で、オブジェクトサイズが十分で、レイテンシクリティカルでないなら、S4 はそのために作られています。小型 CPU ノード上の **[コンテナリスティング](https://aws.amazon.com/marketplace/pp/prodview-kwpxxoeciis7e)** から — もしくは高スループットの整数/カラムナデータには **[GPU AMI](https://aws.amazon.com/marketplace/pp/prodview-yvesl7lunql6i)** から — 始めて、まずテスト用のプレフィックスを 1 つゲートウェイに向けてください。
+> ワークロードが圧縮可能で、オブジェクトサイズが十分で、レイテンシクリティカルでないなら、S4 はそのために作られています。**[Metered Savings リスティング](https://aws.amazon.com/marketplace/pp/prodview-5aknpgmyjedc6)** (大規模・定常フリートなら **[コンテナリスティング](https://aws.amazon.com/marketplace/pp/prodview-kwpxxoeciis7e)**) から始めて、まずテスト用のプレフィックスを 1 つゲートウェイに向けてください。
 
 ## ローカルで試す (60 秒、CPU のみ)
 
@@ -159,7 +175,8 @@ ls -la big.log big.log.compressed big.log.roundtrip
 ## デプロイ
 
 - **コンテナ (EKS / ECS / Fargate)** — 公開イメージ + Helm チャート、任意の CPU ノードで動作、AWS による **pod-hour 課金** → **[Marketplace リスティング](https://aws.amazon.com/marketplace/pp/prodview-kwpxxoeciis7e)**。無料の `ghcr.io` イメージと同じバイナリです。メータリングは `--marketplace-product-code` (+ カスタムディメンション製品では `--marketplace-usage-dimension`、[仕組み](docs/marketplace/metering.md)) によるオプトインです。Marketplace の pod はエンタイトルメント + `aws-marketplace:MeterUsage` を必要とし、エンタイトルメントがない場合は**起動時にフェイルクローズ**します。
-- **EC2 GPU AMI** — 自己完結型の Amazon Linux 2023 イメージ (NVIDIA ドライバ + S4 がプリインストール済み)、g4dn / g5 / g6 / g6e での AWS による **instance-hour 課金**。整数/カラムナデータを高スループットで処理する場合向け。起動し、S3 クライアントを向けるだけで完了 → **[Marketplace リスティング](https://aws.amazon.com/marketplace/pp/prodview-yvesl7lunql6i)**。
+- **Metered Savings (EKS / ECS / Fargate)** — 同じコンテナを pod-hour ではなく **削減 GB 単位** で AWS 請求 → **[Marketplace リスティング](https://aws.amazon.com/marketplace/pp/prodview-5aknpgmyjedc6)**。計測中の段階や、圧縮率にばらつきのあるデータに最適です。
+- **EC2 CPU AMI** — S4 がプリインストールされた自己完結型の Amazon Linux 2023 イメージ、t3 / t3a / m6i / m7i / c6i / c7i での AWS による **instance-hour 課金**。起動し、S3 クライアントを向けるだけで完了 → **[Marketplace リスティング](https://aws.amazon.com/marketplace/pp/prodview-jp3qzjuvxt4i6)**。整数/カラムナデータを高スループットで処理する場合は、GPU (nvCOMP) ビルドをご自身で実行できます: [docs/gpu.md](docs/gpu.md)。
 - **セルフマネージド Kubernetes** — `ghcr.io/abyo-software/s4` イメージ + Helm チャート: **[docs/deployment.md](docs/deployment.md)**。
 
 ## 運用
@@ -207,7 +224,7 @@ S4 は、私たちが Rust で構築する AWS ネイティブのコスト最適
 
 | 製品 | 何をするか |
 |---|---|
-| **S4 — Squished S3** | このプロジェクト: 透過的な GPU/CPU S3 圧縮ゲートウェイ。→ [Container](https://aws.amazon.com/marketplace/pp/prodview-kwpxxoeciis7e) · [GPU AMI](https://aws.amazon.com/marketplace/pp/prodview-yvesl7lunql6i) |
+| **S4 — Squished S3** | このプロジェクト: 透過的な GPU/CPU S3 圧縮ゲートウェイ。→ [Metered Savings](https://aws.amazon.com/marketplace/pp/prodview-5aknpgmyjedc6) · [Container](https://aws.amazon.com/marketplace/pp/prodview-kwpxxoeciis7e) · [CPU AMI](https://aws.amazon.com/marketplace/pp/prodview-jp3qzjuvxt4i6) |
 | **S4 Logs** | CloudWatch Logs → S3 のアーカイバ。ログストレージコストを削減。 |
 | **S4 LogForge** | 現実的な SIEM テストログジェネレータ — 13 フォーマットにわたりパーサ検証済みの出力。 |
 | **S4 Scan** | Amazon Athena のスキャンコスト削減ツール。 |
