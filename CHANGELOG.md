@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed (licensing)
+
+- Container images now ship `docs/THIRD_PARTY_LICENSES.html` under
+  `/usr/share/doc/s4/` (previously only S4's own LICENSE/NOTICE). The report
+  is generated for the GPU feature superset (adds `cudarc`, `libloading`),
+  and CI fails when it is stale (`scripts/check-third-party-licenses.sh`).
+- The GPU image bundles NVIDIA `libnvcomp.so*`; it now also carries
+  nvCOMP's LICENSE and NOTICE under `/usr/share/doc/s4/nvcomp/`, its OCI
+  license label reads `Apache-2.0 AND LicenseRef-NVIDIA-nvCOMP`, and NOTICE /
+  README no longer claim the images do not bundle libnvcomp.
+
 ### Security
 
 - Dependency advisories cleared; `cargo audit` reports no vulnerabilities.
