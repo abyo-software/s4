@@ -1,0 +1,97 @@
+# AWS Marketplace Quick Launch template - LIVE copy.
+# Served to buyers from s3://abyo-mp-cft-393886308285/cft/gpu-gw.yaml (<= 1.5.2)
+# and, from 1.5.3 on, from a per-version key cft/gpu-gw-<version>.yaml so
+# the templates pinned to earlier versions are never changed underneath them
+# (referenced by the product's CloudFormation delivery option).
+# If you change this file, re-upload to that S3 key AND publish a new
+# product version - Marketplace pins the template per version.
+# Marketplace policy constraints validated 2026-07-05: ASCII only,
+# no default 0.0.0.0/0 CIDR, no external code download in UserData,
+# instance types must be in the product's supported list.
+#
+# 1.5.3 (GHSA-wqj5-2f9g-wm79): the gateway now requires client
+# credentials. The template does NOT take them as parameters: the AWS
+# Marketplace scan rejects template inputs that look like AWS credentials
+# (change set 6a2k6ejaobrlnu2a324pkeu8u, 2026-12-08). The 1.5.3+ AMI
+# (infra/ami/) generates a random client key pair on first boot in
+# /etc/s4/client-credentials.env (root, 0600); the operator reads it over
+# SSH and may replace it, then restarts s4. Only valid with 1.5.3+ AMIs.
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  S4 - AWS Marketplace Quick Launch. Launches a single EC2 instance from
+  the Marketplace AMI with a least-privilege security group (tcp 22, 8014).
+Parameters:
+  AmiId:
+    Type: AWS::EC2::Image::Id
+    Description: The S4 AMI id (supplied by AWS Marketplace Quick Launch).
+  InstanceType:
+    Type: String
+    Default: g4dn.xlarge
+    Description: EC2 instance type (must match the AMI architecture).
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+    Description: VPC to launch into.
+  SubnetId:
+    Type: AWS::EC2::Subnet::Id
+    Description: Subnet for the instance (must be in VpcId).
+  AllowedCidr:
+    Type: String
+    Default: 10.0.0.0/8
+    AllowedPattern: "^\\d+\\.\\d+\\.\\d+\\.\\d+/\\d+$"
+    Description: CIDR allowed to reach the application ports.
+  KeyName:
+    Type: String
+    Default: ""
+    Description: >-
+      EC2 key pair for SSH access. Needed to read the S4 client key pair
+      generated on first boot (sudo cat /etc/s4/client-credentials.env).
+Conditions:
+  HasKey: !Not [!Equals [!Ref KeyName, ""]]
+Resources:
+  SecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: !Sub "S4 ingress (${AWS::StackName})"
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 22
+          ToPort: 22
+          CidrIp: !Ref AllowedCidr
+        - IpProtocol: tcp
+          FromPort: 8014
+          ToPort: 8014
+          CidrIp: !Ref AllowedCidr
+  Instance:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref AmiId
+      InstanceType: !Ref InstanceType
+      SubnetId: !Ref SubnetId
+      KeyName: !If [HasKey, !Ref KeyName, !Ref "AWS::NoValue"]
+      SecurityGroupIds: [!Ref SecurityGroup]
+      MetadataOptions:
+        HttpTokens: required
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs:
+            VolumeType: gp3
+            Encrypted: true
+      Tags:
+        - Key: Name
+          Value: !Sub "${AWS::StackName}"
+Metadata:
+  AWS::CloudFormation::Interface:
+    ParameterGroups:
+      - Label: {default: "Instance and network"}
+        Parameters: [AmiId, InstanceType, VpcId, SubnetId, AllowedCidr, KeyName]
+Outputs:
+  S4Endpoint:
+    Description: >-
+      S3 endpoint URL for your clients. Sign requests with the client key pair
+      in /etc/s4/client-credentials.env on the instance (generated on first boot).
+    Value: !Sub "http://${Instance.PrivateIp}:8014"
+  InstanceId:
+    Value: !Ref Instance
+  PrivateIp:
+    Value: !GetAtt Instance.PrivateIp

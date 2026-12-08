@@ -1,0 +1,18 @@
+S4 runs as a systemd service (s4.service) on port 8014 and speaks the S3 API. Since S4 1.5.3 (advisory GHSA-wqj5-2f9g-wm79) every client request must be signed with the instance's client key pair.
+
+1. Attach an IAM instance profile that allows the S3 actions you need on your bucket. S4 uses it to reach S3. Restrict inbound tcp 8014 (and 22 if used) to your own network.
+
+2. Client credentials: a random client key pair is generated on first boot (both for the AMI and for the CloudFormation Quick Launch; choose an EC2 key pair so you can SSH in). Read it with: sudo cat /etc/s4/client-credentials.env . These are not IAM keys. To use your own pair, edit that file and restart s4 (step 4).
+
+3. Point your S3 clients at the instance: plain HTTP, the instance private IP, port 8014. With the CloudFormation Quick Launch the stack output S4Endpoint holds this endpoint. Sign requests with the client key pair, for example:
+   export AWS_ACCESS_KEY_ID=<S4_ACCESS_KEY_ID>
+   export AWS_SECRET_ACCESS_KEY=<S4_SECRET_ACCESS_KEY>
+   export S4_ENDPOINT=<value of the S4Endpoint stack output>
+   aws s3 ls --endpoint-url "$S4_ENDPOINT"
+
+4. Settings (codec, backend endpoint) are in /etc/s4/s4.env. The backend defaults to the regional S3 endpoint of the instance. After any change, or to rotate the client key pair, edit the file and run: sudo systemctl restart s4
+
+Operator notes are in /home/ec2-user/README-S4.txt. Logs: journalctl -u s4
+
+Security advisory: https://github.com/abyo-software/s4/security/advisories/GHSA-wqj5-2f9g-wm79
+Documentation: https://github.com/abyo-software/s4#readme

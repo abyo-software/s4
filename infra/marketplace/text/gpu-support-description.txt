@@ -1,0 +1,2 @@
+Community support is available through GitHub issues: https://github.com/abyo-software/s4/issues
+Marketplace subscribers can email aws-support@abyo.net for best-effort response within 2 business days. Documentation, an operations runbook, and a threat model are included in the repository.
