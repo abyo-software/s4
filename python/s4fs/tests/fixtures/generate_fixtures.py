@@ -89,6 +89,10 @@ def start_gateway(s4_bin: str, extra_args: list[str]) -> subprocess.Popen:
         "AWS_ACCESS_KEY_ID": "minioadmin",
         "AWS_SECRET_ACCESS_KEY": "minioadmin",
         "AWS_REGION": "us-east-1",
+        # s4-server 1.5.3+ refuses to start without client credentials;
+        # the gateway clients below sign with this pair.
+        "S4_ACCESS_KEY_ID": "minioadmin",
+        "S4_SECRET_ACCESS_KEY": "minioadmin",
     }
     proc = subprocess.Popen(
         [

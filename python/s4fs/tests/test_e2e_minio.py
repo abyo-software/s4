@@ -40,6 +40,10 @@ CREDS_ENV = {
     "AWS_ACCESS_KEY_ID": "minioadmin",
     "AWS_SECRET_ACCESS_KEY": "minioadmin",
     "AWS_REGION": "us-east-1",
+    # s4-server 1.5.3+ verifies client signatures and refuses to start
+    # without client credentials; the test clients sign with this pair.
+    "S4_ACCESS_KEY_ID": "minioadmin",
+    "S4_SECRET_ACCESS_KEY": "minioadmin",
 }
 
 pytestmark = [

@@ -70,6 +70,26 @@ fn build_aws_client(endpoint_url: &str) -> aws_sdk_s3::Client {
     aws_sdk_s3::Client::from_conf(conf)
 }
 
+/// Client for the gateway itself, signing with the gateway's client
+/// credentials (not the MinIO backend credentials).
+fn build_gateway_client(endpoint_url: &str) -> aws_sdk_s3::Client {
+    let creds = Credentials::new(
+        common::CLIENT_ACCESS_KEY_ID,
+        common::CLIENT_SECRET_ACCESS_KEY,
+        None,
+        None,
+        "test",
+    );
+    let conf = aws_sdk_s3::Config::builder()
+        .behavior_version(BehaviorVersion::latest())
+        .endpoint_url(endpoint_url)
+        .credentials_provider(creds)
+        .region(Region::new("us-east-1"))
+        .force_path_style(true)
+        .build();
+    aws_sdk_s3::Client::from_conf(conf)
+}
+
 /// Real-binary gateway guard — kills the child on drop so a failing
 /// assertion never leaks an `s4` process.
 struct BinGateway {
@@ -108,6 +128,10 @@ async fn spawn_bin_gateway(backend_endpoint: &str, extra_args: &[String]) -> Bin
         .env("AWS_ACCESS_KEY_ID", MINIO_USER)
         .env("AWS_SECRET_ACCESS_KEY", MINIO_PASS)
         .env("AWS_REGION", "us-east-1")
+        // 1.5.3+: server mode needs client credentials; gateway clients
+        // sign with these (see `build_gateway_client`).
+        .env("S4_ACCESS_KEY_ID", common::CLIENT_ACCESS_KEY_ID)
+        .env("S4_SECRET_ACCESS_KEY", common::CLIENT_SECRET_ACCESS_KEY)
         // Null sinks: an undrained pipe could fill and wedge the
         // gateway under per-request logging.
         .stdout(Stdio::null())
@@ -327,7 +351,7 @@ async fn dict_ops_e2e_metrics_and_dict_status() {
         ],
     )
     .await;
-    let gw_client = build_aws_client(&gw.endpoint_url);
+    let gw_client = build_gateway_client(&gw.endpoint_url);
 
     // ---- (a) matching workload → win counters + healthy dict-status ----
     const N: u32 = 30;
@@ -466,7 +490,7 @@ async fn dict_ops_e2e_map_file_sighup_reload() {
         &["--zstd-dict-map".to_owned(), map_path.display().to_string()],
     )
     .await;
-    let gw_client = build_aws_client(&gw.endpoint_url);
+    let gw_client = build_gateway_client(&gw.endpoint_url);
     let pid = gw.child.id();
 
     // Boot from the map file works like the flag.

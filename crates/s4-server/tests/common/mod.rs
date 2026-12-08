@@ -22,3 +22,14 @@ pub fn minio() -> ContainerRequest<MinIO> {
         .with_name(MINIO_IMAGE_NAME)
         .with_tag(MINIO_IMAGE_TAG)
 }
+
+/// Client credentials for tests that start the real `s4` binary in
+/// server mode. Since 1.5.3 the gateway verifies client SigV4/SigV2
+/// signatures and refuses to start without client credentials
+/// (`S4_ACCESS_KEY_ID` + `S4_SECRET_ACCESS_KEY` or `--credentials`).
+/// Deliberately different from the MinIO backend credentials so the
+/// tests also show the two sets are independent.
+#[allow(dead_code)]
+pub const CLIENT_ACCESS_KEY_ID: &str = "s4-test-client";
+#[allow(dead_code)]
+pub const CLIENT_SECRET_ACCESS_KEY: &str = "s4-test-client-secret-key";
