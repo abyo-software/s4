@@ -4236,6 +4236,8 @@ async fn fetch_dict_bytes(
 /// replacement store off to the side. Every failure path returns `Err`
 /// *before* the caller swaps — the live store is never touched by a
 /// failed reload (fail-safe: old config or new config, never a mix).
+/// Unix-only: its sole caller is the SIGHUP handler.
+#[cfg(unix)]
 async fn reload_dict_map(
     client: &aws_sdk_s3::Client,
     map_path: &std::path::Path,
@@ -5149,8 +5151,11 @@ where
             // `kill -HUP <pid>` to atomically swap the active config.
             // Re-read failures (missing file / bad PEM / key mismatch) are
             // logged at WARN; the previous config stays in effect, so a
-            // bad reload never causes a listener outage.
+            // bad reload never causes a listener outage. Unix-only:
+            // `tokio::signal::unix` does not exist on Windows.
+            #[cfg(unix)]
             let reload_state = Arc::clone(&state);
+            #[cfg(unix)]
             tokio::spawn(async move {
                 use tokio::signal::unix::{SignalKind, signal};
                 let mut hup = match signal(SignalKind::hangup()) {
