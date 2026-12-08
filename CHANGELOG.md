@@ -19,6 +19,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   README no longer claim the images do not bundle libnvcomp. The GPU image
   is built on NVIDIA's CUDA runtime base image, whose own container license
   (`/NGC-DL-CONTAINER-LICENSE` in the image) also applies; NOTICE says so.
+- `docs/THIRD_PARTY_LICENSES.html` now also carries what cargo-about's
+  report leaves out (`scripts/third_party_notices.py`, run by the same CI
+  check): the crates' NOTICE / COPYRIGHT / AUTHORS files (e.g. rand,
+  rustix, S4's own crates), license files of native code bundled in crates
+  (zstd's BSD-3-Clause, AWS-LC's combined license with the OpenSSL/SSLeay
+  notices, ring's BoringSSL and fiat-crypto parts, regex-syntax's Unicode
+  data license), and the real license text for crates where the report
+  only showed a generic MIT template with `<year> <copyright holders>`
+  placeholders. Four crates (`base64-simd`, `hex-simd`, `vsimd`,
+  `governor`) ship no license file; reviewed upstream copies at the
+  published commit are kept in `third-party-licenses/`. Bundled license
+  files are pinned by SHA-256 in `third-party-licenses/REVIEWED_BUNDLED`,
+  so a new or changed one fails CI until reviewed. Dev-dependencies (test
+  harnesses, not shipped) are no longer listed.
 
 ### Security
 
