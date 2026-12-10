@@ -21,7 +21,7 @@ members = [
 # coverage, algorithm and x-amz-date replay-window checks to the verifier.
 
 [workspace.package]
-version = "1.5.3"
+version = "1.5.4"
 edition = "2024"
 rust-version = "1.94.1"
 license = "Apache-2.0"

@@ -75,9 +75,11 @@ type: application
 #        credentials, so an upgrade from 0.5.0 must set auth.existingSecret
 #        (or mount --credentials via extraArgs). 1.4.1 – 1.5.2 accepted any
 #        signature. Minor bump because the values.yaml key set changed.
-version: 0.6.0
+# 0.6.1: s4 v1.5.4 — appVersion only (dependency/licensing release); no
+#        values.yaml or template change.
+version: 0.6.1
 # appVersion tracks the s4-server release shipped on crates.io / ghcr.io.
-appVersion: "1.5.3"
+appVersion: "1.5.4"
 kubeVersion: ">=1.24.0-0"
 home: https://github.com/abyo-software/s4
 sources:
