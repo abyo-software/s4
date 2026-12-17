@@ -86,11 +86,14 @@ S4 runs continuous fuzz testing as part of CI:
 
 - **Per-push CI**: `cargo test` + `PROPTEST_CASES=10000` stress run (~1.3 min)
 - **Nightly fuzz**: `PROPTEST_CASES=1000000` (~6 h) + `cargo-bolero` libfuzzer
-  coverage-guided fuzz on 5 parser targets (30 min/target matrix)
+  coverage-guided fuzz on 5 parser targets (30 min/target matrix). Nightly
+  runs before 2026-12-17 did not fuzz: the bolero step exited on a
+  cargo-bolero CLI error that was not reported as a failure (fixed in #158).
 
-Crash artifacts are saved as GitHub Actions artifacts and a `fuzz-failure`
-labeled issue is opened automatically. See [README.md](README.md#fuzz-が-ci-を-fail-させることの動作保証)
-for details.
+A crash or fuzzer error fails the nightly run. This repository is public, so
+crash inputs are not published (no crash artifacts, no automatic issue);
+crashes are reproduced with a local run. See [docs/testing.md](docs/testing.md)
+for the test and fuzz tiers.
 
 ## See also
 

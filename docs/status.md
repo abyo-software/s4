@@ -57,13 +57,13 @@
   [`security/cargo-audit-ignores.md`](security/cargo-audit-ignores.md)
   (down from 4 — the rustls-webpki trio was resolved 2026-07-06 by
   dropping the legacy rustls 0.21 chain, issue #91).
-- **Continuous fuzz farm** (since v0.8.6) — 7 bolero targets running 24/7
-  under a `systemd-user` slice budgeted at 8 cores / 30 GiB (1/4 of the
-  build host). Coverage compounds across `Restart=always` wakeups; any
-  crash auto-files a GitHub issue (label `fuzz-crash`, deduped by SHA1
-  of the input). First catch: **#89** (CpuZstd / CpuGzip
-  alloc-before-validate) found within seconds, fixed and shipped
-  same-day in v0.8.6.
+- **Maintainer fuzz farm** (2026-05-14 to 2026-06) — the 7 `s4-codec`
+  bolero targets ran from v0.8.6 (2026-05-14) to about 2026-06-20,
+  about 190 hours per target, under `systemd-user` slices on maintainer
+  hosts. Coverage-guided fuzzing now runs in the nightly CI matrix
+  (5 targets, since 2026-12-17) and in ClusterFuzzLite on PRs (all 7).
+  Farm catch: **#89** (CpuZstd / CpuGzip alloc-before-validate), found
+  within seconds, fixed and shipped same-day in v0.8.6.
 - **Real-GPU validation** done on RTX 4070 Ti SUPER + nvCOMP 5.x:
   streaming zstd 1 GiB roundtrip + GDeflate roundtrip both green; OMB
   bench runs on EC2 c7gd.8xlarge (latest v0.8 perf chart at

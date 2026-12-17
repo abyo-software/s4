@@ -108,7 +108,7 @@ Container を使ってください。Metered は削減中のストレージ量 (
 *これらはオフラインで計測したシングルパスのコーデック上限です。現実的な本番削減は上記のコスト表 (50–80%) に追従します。デフォルトの 4 MiB フレームサイズでのマルチパートアップロードは、クライアントのチャンクサイズをチューニングするまで、反復的なログを 155× ほどには圧縮しません — [docs/benchmarks.md](docs/benchmarks.md) を参照してください。*
 
 - **互換性** — コアなオブジェクトワークフローについて S3 互換で、45 以上の S3 操作を実装しています (S3 API の完全実装ではありません)。MinIO は PR ごとに検証され、AWS S3 E2E はオプトインです。完全な S3 / SDK / バックエンドのマトリクス: **[docs/compatibility.md](docs/compatibility.md)**。MinIO / Garage / Wasabi / B2 との比較は下記。
-- **信頼の根拠** — 714 以上のワークスペーステスト、24/7 のファズファーム (7 つの bolero ターゲット)、敵対的な Opus+Codex 監査ラウンド。`cargo audit` は CVE クリーン。詳細: **[docs/testing.md](docs/testing.md)** · **[docs/status.md](docs/status.md)** · **[完全なベンチマーク](docs/benchmarks.md)**。
+- **信頼の根拠** — 714 以上のワークスペーステスト、7 つの bolero ファズターゲット (CI の nightly で 5 つ、PR で 7 つすべてをファジング。2026 年 5〜6 月にはメンテナのファズファームで各約 190 時間実行)、敵対的な Opus+Codex 監査ラウンド。`cargo audit` は CVE クリーン。詳細: **[docs/testing.md](docs/testing.md)** · **[docs/status.md](docs/status.md)** · **[完全なベンチマーク](docs/benchmarks.md)**。
 
 ### 他との比較
 

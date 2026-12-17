@@ -218,8 +218,10 @@ PRs additionally get coverage-guided fuzzing via
 
 - [fuzz-nightly.yml](../.github/workflows/fuzz-nightly.yml) — proptest
   at 1M cases per property, plus a libfuzzer matrix over 5 of the
-  bolero fuzz targets (30 min each); crashes auto-file issues with the
-  repro input.
+  bolero fuzz targets (30 min each). Nightly runs before 2026-12-17 did
+  not fuzz (the bolero step exited on a cargo-bolero CLI error that was
+  not reported as a failure; fixed in #158). A crash fails the run;
+  crash inputs are not published, because this repository is public.
 - [aws-e2e.yml](../.github/workflows/aws-e2e.yml) — E2E against a
   **real AWS S3 bucket** (OIDC-assumed role; single-PUT / multipart /
   Range GET). Honest note: it gates only on forks that configure the
@@ -235,8 +237,10 @@ PRs additionally get coverage-guided fuzzing via
 
 **Fuzzing.** 7 coverage-guided bolero targets over the format parsers
 and codecs (count them: `ls crates/s4-codec/tests/__fuzz__/`) — 5 run
-in the nightly CI matrix, and all 7 run continuously on a maintainer
-fuzz farm ([status.md](status.md)). The fuzz infrastructure has caught and
+in the nightly CI matrix (since 2026-12-17; see above), all 7 run for
+about 43 s each on PRs that change the code (ClusterFuzzLite), and all
+7 ran on a maintainer fuzz farm (about 190 hours per target, May–June 2026;
+[status.md](status.md)). The fuzz infrastructure has caught and
 same-day-fixed real bugs — a `FrameIter` infinite-loop DoS on 1-byte
 input and an attacker-controlled decompression-bomb OOM
 ([testing.md](testing.md)) — which is the point: the parsers that face
