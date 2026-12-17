@@ -24,7 +24,6 @@ env:
 # Issue 自動 open + artifact upload に必要な権限を明示
 permissions:
   contents: read
-  issues: write
 
 jobs:
   proptest-stress:
@@ -39,16 +38,20 @@ jobs:
         env:
           PROPTEST_CASES: ${{ github.event.inputs.cases || '1000000' }}
         run: |
+          # Public repository: a failing case prints its input, so keep the
+          # output out of the log and print only the result lines on success.
+          log="$RUNNER_TEMP/proptest.log"
+          set +e
           cargo test --workspace --release \
             --test fuzz_parsers --test fuzz_server --test fuzz_advanced \
-            -- --nocapture
-      - name: Upload proptest-regressions artifact
-        if: failure()
-        uses: actions/upload-artifact@v6
-        with:
-          name: proptest-regressions-${{ github.run_id }}
-          path: "**/*.proptest-regressions"
-          if-no-files-found: ignore
+            -- > "$log" 2>&1
+          status=$?
+          set -e
+          if [ "$status" -ne 0 ]; then
+            echo "::error::proptest stress failed (exit $status). Output is withheld because this repository is public; reproduce with a local run."
+            exit "$status"
+          fi
+          grep -E '^test result: ' "$log" || true
 
   bolero-coverage-guided:
     name: bolero coverage-guided (libfuzzer, ${{ matrix.target }})
@@ -72,45 +75,31 @@ jobs:
       - name: Run bolero target with libfuzzer
         # `-T` is cargo-bolero's own run-time flag (0.13 rejects libFuzzer
         # flags after `--`). No `|| echo`: a crash or a CLI error must fail
-        # the job so the issue step and the crash artifact fire.
+        # the job. This repository is public, so crash inputs are not
+        # published: the fuzzer output stays out of the log and only the
+        # corpus is uploaded. Reproduce crashes with a local run.
         run: |
+          # Keep the full fuzzer output (which can contain a crashing input)
+          # out of the public log; print only the run statistics.
+          log="$RUNNER_TEMP/bolero-${{ matrix.target }}.log"
+          set +e
           cargo bolero test --engine libfuzzer \
             -T "$(( ${{ github.event.inputs.bolero_minutes || '30' }} * 60 ))s" \
-            "${{ matrix.target }}"
+            "${{ matrix.target }}" > "$log" 2>&1
+          status=$?
+          set -e
+          if [ "$status" -ne 0 ]; then
+            echo "::error::bolero target ${{ matrix.target }} failed (exit $status). Output is withheld because this repository is public; reproduce with a local run."
+            exit "$status"
+          fi
+          grep -E '^#[0-9]+[[:space:]]+DONE[[:space:]]+cov: [0-9]+ ft: [0-9]+|^Done [0-9]+ runs in [0-9]+ second\(s\)$' "$log" || true
         working-directory: crates/s4-codec
-      - name: Upload corpus + crash artifact
-        if: always()
+      - name: Upload corpus artifact (no crash inputs)
+        if: success()
         uses: actions/upload-artifact@v6
         with:
           name: bolero-corpus-${{ matrix.target }}-${{ github.run_id }}
           path: |
             crates/s4-codec/tests/__fuzz__/${{ matrix.target }}/corpus/**
-            crates/s4-codec/tests/__fuzz__/${{ matrix.target }}/crashes/**
           if-no-files-found: ignore
 
-  open-issue-on-failure:
-    name: Open GitHub issue if fuzz failed
-    needs: [proptest-stress, bolero-coverage-guided]
-    runs-on: ubuntu-latest
-    if: failure()
-    steps:
-      - uses: actions/github-script@v8
-        with:
-          script: |
-            const title = `Nightly fuzz failure ${context.runId}`;
-            const body = `Nightly fuzz job [${context.runId}](${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}) failed.\n\n` +
-                         `Check the run for proptest-regressions and bolero crash artifacts.\n` +
-                         `Reproduce locally:\n` +
-                         `\`\`\`bash\n` +
-                         `# proptest regression replay (download artifact, place .proptest-regressions in repo)\n` +
-                         `cargo test --workspace --release --test fuzz_parsers --test fuzz_server --test fuzz_advanced\n\n` +
-                         `# bolero crash replay: put the crash file from the artifact in crates/s4-codec/tests/__fuzz__/<target>/crashes/, then from crates/s4-codec\n` +
-                         `cargo test --test fuzz_bolero <target> -- --exact\n` +
-                         `\`\`\`\n`;
-            await github.rest.issues.create({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              title,
-              body,
-              labels: ["fuzz-failure", "bug", "priority-high"],
-            });
