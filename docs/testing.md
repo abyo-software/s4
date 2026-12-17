@@ -5,13 +5,18 @@
 | **Unit + integration** | parsers, registry, blob helpers, S3 trait, policy, TLS | every push (CI) | 1,300+ |
 | **Chaos / fault-injection** | mid-stream GET error, HEAD timeout fail-close, concurrent overwrite, SSE keyring rotation, MPU complete failure (deterministic, in-memory) | every push (CI) | 6 |
 | **proptest fuzz** | 39 properties × 256–10K cases (push), × 1M (nightly) | every push + nightly | 39 |
-| **bolero coverage-guided** | 7 targets, libfuzzer engine | nightly (matrix, 30 min × 5) | 7 |
+| **bolero coverage-guided** | 7 `s4-codec` targets, libfuzzer engine | nightly (matrix, 30 min × 5; since 2026-12-17¹) + PRs that change the code (ClusterFuzzLite, all 7) | 7 |
 | **fuzz canary** | proves fuzz framework is alive | every push | 3 |
 | **Docker MinIO E2E** | full HTTP wire + SigV4 against real MinIO + multipart + upload_part_copy | every push (CI) | 8 |
 | **In-process TLS E2E** | rcgen self-signed cert + tokio-rustls + reqwest h2/h11 | every push | 2 |
 | **GPU codec E2E** | real CUDA, nvCOMP zstd / Bitcomp / GDeflate, streaming + bytes API | manual (`--features nvcomp-gpu`) | 5 |
 | **Real AWS S3 E2E** | OIDC role + actual S3, single-PUT / multipart / Range GET | nightly (`aws-e2e.yml`, opt-in) | 3 |
 | **Soak / load** | 24h sustained load, RSS / FD / connection leak detection | manual (`scripts/soak/run.sh`) | continuous |
+
+¹ Nightly runs before 2026-12-17 did not fuzz: the bolero step exited on a
+cargo-bolero CLI error that was not reported as a failure (fixed in #158).
+The two `s4-server` bolero targets (`crates/s4-server/tests/fuzz_bolero.rs`)
+are run locally and are not in the nightly matrix or ClusterFuzzLite.
 
 **1,355 default tests + 86 ignored (Docker / GPU / AWS env required) =
 1,441 test functions** (measured 2026-07-06 on the workspace with

@@ -2659,6 +2659,9 @@ to match. No code-correctness changes outside the dispatcher
   farm now covers every untrusted parser on the listener edge.
   Corpora seed under
   `crates/s4-server/tests/__fuzz__/<target>/corpus/`.
+  *Note (2026-12-17):* these two `s4-server` targets are run locally
+  with `cargo bolero`; they are not in the nightly fuzz matrix or
+  ClusterFuzzLite.
 - **#170 P6** — code coverage CI job (`cargo-llvm-cov` + Codecov
   upload, push-to-main only) and bench smoke job (build + run
   the three `examples/bench_*` binaries to surface bit-rot, not
@@ -4705,6 +4708,10 @@ First public release. Published to crates.io as `s4-server` (binary `s4`),
 - **CI workflows**: `.github/workflows/ci.yml` (push/PR + 10K-cases proptest
   stress) and `.github/workflows/fuzz-nightly.yml` (1M-cases proptest +
   libfuzzer 30min × 5 targets, auto-opens GitHub issue on failure)
+  - *Note (2026-12-17):* until 2026-12-17 the nightly bolero step exited
+    on a cargo-bolero CLI error without fuzzing, and the error was not
+    reported as a failure. Fixed in #158; the nightly runs since then
+    fuzz each target for 30 min.
 - **Soak harness** (`scripts/soak/run.sh`) — 24h+ sustained PUT/GET load with
   RSS / FD / connection leak detection.
 - **Hardened**: `cpu_zstd::decompress` against decompression-bomb manifests

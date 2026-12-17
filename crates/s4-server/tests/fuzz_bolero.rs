@@ -13,9 +13,9 @@
 //! must produce a `Result` without panicking, without running
 //! for > 10 000 inner iterations, and without allocating more
 //! than the caller-bounded cap**. The corpora live under
-//! `crates/s4-server/tests/__fuzz__/<target>/corpus/` and are
-//! seeded by the nightly fuzz farm
-//! (`.github/workflows/fuzz-nightly.yml`).
+//! `crates/s4-server/tests/__fuzz__/<target>/corpus/`. These
+//! targets are run locally with `cargo bolero`; they are not in
+//! the nightly fuzz workflow (`.github/workflows/fuzz-nightly.yml`).
 //!
 //! Two more targets are roadmap (v0.8.19+):
 //!
